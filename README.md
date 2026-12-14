@@ -57,6 +57,40 @@ Body: `{ chosenTopic, answers: { s1: "never" | "sometimes" | "often" | "almostAl
 - Rate limited per IP; `Cache-Control: no-store`.
 - When `safety.personalisationStopped` is true, pattern and links are still returned as the engine computes them (open question 3 above).
 
+### `POST /v1/snapshot/entry` and `POST /v1/snapshot/checks` — compute only, nothing stored
+
+Screen-flow decisions the client needs before the Snapshot is complete. Same logging and storage rules as `/score`.
+
+- `/entry` — body `{ age?, safetyItems? }`, returns `{ exit }` (exit type or `null`). Screens 2 and 3, brief 8.1. Values in `content/safety-entry.json` **[PROVISIONAL]**.
+- `/checks` — body `{ chosenTopic, answers }` (answers so far), returns `safety.showSafetyQuestion` (6a, brief 8.2) and `askQuietPlace` (screen 11, brief 4.5; the condition is `quietPlaceQuestion` in `content/snapshot-rules.json`). `null` means the answers so far do not decide it; the client never guesses.
+
+## PWA (`apps/web`, plan section 3)
+
+Preact + Vite, no UI kit. Screens 1–11, the result (12), the crisis screen, the exit screens and Support (15). Rules are never evaluated on the phone: entry exits, 6a, the quiet-place question and the result all come from the API.
+
+```
+npm start -w @ltw/api          # API on :3000
+npm run dev -w @ltw/web        # dev server, proxies /v1 to :3000
+npm run build -w @ltw/web && npm run size -w @ltw/web   # production build + JS budget check
+npm run preview -w @ltw/web    # serve the build (with the service worker)
+```
+
+- Answers stay on the phone (`localStorage`, key `ltw.snapshot.draft.v1`) until screen 16; refresh and Back keep them. Every exit clears them and records only `exit_shown {type}` (the analytics sender is a seam until the events endpoint exists).
+- Service worker (`scripts/sw-template.js`): precaches the shell so the crisis screen and its built-in numbers open offline; **never caches `/v1/`**.
+- Crisis numbers: `content/crisis-numbers.json` **[PROVISIONAL]** is the built-in fallback list. Only the emergency numbers from brief 8.2 (911 / 999) are in it; helplines are empty until the safety reviewer sends them.
+- Copy: `resources/en/app.json` is a **placeholder**. Strings listed in `_fromBrief` are quoted from the brief; the rest (marked `[PLACEHOLDER]` where it is safety text or has invented ids) must be replaced from Screen Copy.
+- Design tokens in `src/styles/tokens.css` (placeholder values until Iva's design). rem units, tap targets ≥ 44 px, body text 16 px.
+- CI builds the PWA and fails if the JS is over 190 KB gzipped (brief limit 200 KB). Today: about 16 KB.
+
+### Open questions from the PWA screens (not decided here; raise in the shared channel)
+
+5. **Several items ticked on screen 3.** Brief 8.1 gives one exit per item but no order. `exitOrder` in `content/safety-entry.json` follows the order of the 8.1 table. **Open** (safety reviewer, Ivana).
+6. **Where "Close" on the crisis screen leads.** Brief 8.2 only names the "Close" button. Now it continues the Snapshot with personalisation stopped for the session. **Open** (safety reviewer, Ivana).
+7. **Age on screen 2.** Brief 8.1 gives the bands (under 18, outside 38–55) but not how she enters her age. Now a number in years. **Open** (Screen Copy).
+8. **Offline mid-Snapshot.** Exits, 6a and the quiet-place question are decided on the server, so offline she sees "can't connect, try again" and stays on the screen. Brief 10.1 asks for offline only for the check-in and the crisis numbers. **Open** whether that is acceptable (Ivana).
+9. **safety_event before an account.** Brief 8.5 stores every safety event; 9.4 stores nothing before screen 16. The 6a route currently stores nothing. Same family as Q2. **Open** (Ivana, counsel).
+10. **9a periods options and roles.** Not in the brief; ids and labels are placeholders (see also question 4). **Open** (Screen Copy).
+
 ## Data model (plan section 4)
 
 `apps/api/src/db/` (package `@ltw/api`) — two separate PostgreSQL databases, identity and vault, linked only by the pseudonymous `pid`. Plain SQL migrations, Kysely types, per-user envelope encryption for the vault. Details, what the database enforces, and what still waits on open questions: `docs/data-model.md`.

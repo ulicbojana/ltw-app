@@ -1,0 +1,108 @@
+/**
+ * Snapshot screen order (brief 4.1). Pure functions over the draft, so the order is
+ * testable without a browser. Decisions that depend on rules (6a, quiet place, exits)
+ * are made by the API and arrive here as fields on the draft.
+ */
+import { optionIds } from './copy.js';
+import { PREFER_NOT_TO_SAY_FOR, ROLE_NONE_ID, STATEMENTS, topicOrder } from './rules.js';
+import type { ScreenId, SnapshotDraft, TopicId } from './types.js';
+
+/** Screen 10 items with no outcome question (brief 4.5). */
+export const TRIED_WITHOUT_OUTCOME: readonly string[] = ['talked_doctor', 'supplements', 'something_else'];
+/** Screen 9b: "None of these" and "Prefer not to say" are exclusive (brief 4.5). */
+export const MEDICINES_EXCLUSIVE: readonly string[] = ['none', 'prefer_not_to_say'];
+
+export function emptyDraft(): SnapshotDraft {
+  return {
+    screen: 'welcome',
+    history: [],
+    consentHealth: false,
+    safetyItems: [],
+    safetyNone: false,
+    answers: {},
+    roles: [],
+    medicines: [],
+    tried: {},
+  };
+}
+
+/** Every screen in order for this draft, from welcome to result. */
+export function screenSequence(d: SnapshotDraft): ScreenId[] {
+  const seq: ScreenId[] = ['welcome', 'consent', 'safetyCheck', 'topic'];
+  if (d.chosenTopic) {
+    for (const topic of topicOrder(d.chosenTopic)) {
+      seq.push(`statements:${topic}`);
+      // 6a comes straight after Mood, only when the server says so (brief 4.1, 8.2).
+      if (topic === 'mood' && d.showSafetyQuestion) seq.push('safetyQuestion');
+    }
+  }
+  seq.push('aboutYou', 'medicines', 'tried', 'fitsLife', 'result');
+  return seq;
+}
+
+export function nextScreen(d: SnapshotDraft): ScreenId {
+  const seq = screenSequence(d);
+  const i = seq.indexOf(d.screen);
+  return seq[Math.min(i + 1, seq.length - 1)]!;
+}
+
+/** Moves forward and remembers where she came from (back keeps answers, brief 4.1). */
+export function goForward(d: SnapshotDraft, to: ScreenId = nextScreen(d)): SnapshotDraft {
+  return { ...d, history: [...d.history, d.screen], screen: to };
+}
+
+export function goBack(d: SnapshotDraft): SnapshotDraft {
+  const prev = d.history[d.history.length - 1];
+  if (!prev) return d;
+  return { ...d, screen: prev, history: d.history.slice(0, -1) };
+}
+
+export function topicOfScreen(screen: ScreenId): TopicId | null {
+  return screen.startsWith('statements:') ? (screen.slice('statements:'.length) as TopicId) : null;
+}
+
+/** Can she continue from the current screen? Validation of what is on screen only. */
+export function canContinue(d: SnapshotDraft): boolean {
+  const topic = topicOfScreen(d.screen);
+  if (topic) return STATEMENTS[topic].every((id) => d.answers[id] !== undefined);
+  switch (d.screen) {
+    case 'consent':
+      return d.consentHealth && d.age !== undefined;
+    case 'safetyCheck':
+      return d.safetyNone || d.safetyItems.length > 0;
+    case 'topic':
+      return d.chosenTopic !== undefined;
+    case 'safetyQuestion':
+      return d.safetyAnswer !== undefined;
+    case 'aboutYou':
+      return d.periods !== undefined && d.roles.length > 0;
+    case 'medicines':
+      return d.medicines.length > 0;
+    case 'tried':
+      return Object.entries(d.tried).every(([id, o]) => TRIED_WITHOUT_OUTCOME.includes(id) || o !== null);
+    case 'fitsLife':
+      return d.time !== undefined && d.energy !== undefined && (!d.askQuietPlace || d.quietPlace !== undefined);
+    default:
+      return true;
+  }
+}
+
+/** Multi-select where some options exclude all others (9a "None of these", 9b). */
+export function toggleExclusive(selected: string[], id: string, exclusive: readonly string[]): string[] {
+  if (selected.includes(id)) return selected.filter((s) => s !== id);
+  if (exclusive.includes(id)) return [id];
+  return [...selected.filter((s) => !exclusive.includes(s)), id];
+}
+
+export const ROLES_EXCLUSIVE: readonly string[] = [ROLE_NONE_ID];
+
+/** "Prefer not to say" is offered only where the rules allow it (b4). */
+export function answerOptions(statement: string): string[] {
+  const scale = optionIds('snapshot.answers').filter((a) => a !== 'preferNotToSay');
+  return PREFER_NOT_TO_SAY_FOR.includes(statement) ? [...scale, 'preferNotToSay'] : scale;
+}
+
+/** Body for POST /v1/snapshot/score. Only what the engine needs; 9b, 10, 11 stay on the phone. */
+export function scoreRequest(d: SnapshotDraft) {
+  return { chosenTopic: d.chosenTopic!, answers: d.answers, roles: d.roles };
+}

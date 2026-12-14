@@ -6,6 +6,18 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "size": "tsx scripts/check-bundle-size.ts",
     "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@testing-library/preact": "^3.2.6",
+    "happy-dom": "^21.0.4",
+    "vite": "^8.4.3"
   }
 }

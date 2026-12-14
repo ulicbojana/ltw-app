@@ -1,7 +1,7 @@
 {
-  "version": "snapshot-rules-1.0.0",
+  "version": "snapshot-rules-1.1.0",
   "date": "2026-12-14",
-  "source": "LTW Developer Brief v1 (unified), sections 4.2-4.4",
+  "source": "LTW Developer Brief v1 (unified), sections 4.2-4.5",
   "topics": ["sleep", "mood", "focus", "body"],
   "statements": {
     "sleep": ["s1", "s2", "s3", "s4"],
@@ -157,5 +157,11 @@
         ]
       }
     }
-  ]
+  ],
+  "quietPlaceQuestion": {
+    "any": [
+      { "chosenTopicIs": "sleep" },
+      { "statementAtLeast": { "statement": "s2", "answer": "often" } }
+    ]
+  }
 }

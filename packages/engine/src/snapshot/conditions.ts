@@ -7,6 +7,7 @@ export interface ConditionContext {
   statementPoints(statement: StatementId): number | null;
   answerPoints(answer: ScaleAnswer): number;
   hasRoleOtherThanNone(): boolean;
+  chosenTopic(): TopicId;
 }
 
 export function evaluate(condition: Condition, ctx: ConditionContext): boolean {
@@ -23,6 +24,7 @@ export function evaluate(condition: Condition, ctx: ConditionContext): boolean {
     return points !== null && points >= ctx.answerPoints(answer);
   }
   if ('hasRoleOtherThanNone' in condition) return ctx.hasRoleOtherThanNone();
+  if ('chosenTopicIs' in condition) return ctx.chosenTopic() === condition.chosenTopicIs;
   if ('always' in condition) return true;
   throw new Error(`Unknown condition: ${JSON.stringify(condition)}`);
 }

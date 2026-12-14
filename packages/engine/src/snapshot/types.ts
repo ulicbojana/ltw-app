@@ -20,6 +20,7 @@ export type Condition =
   | { topicScoreAtLeast: { topic: TopicId; min: number } }
   | { statementAtLeast: { statement: StatementId; answer: ScaleAnswer } }
   | { hasRoleOtherThanNone: true }
+  | { chosenTopicIs: TopicId }
   | { always: true };
 
 export interface AreaWordBand {
@@ -46,6 +47,8 @@ export interface SnapshotRules {
   patterns: RuleEntry[];
   maxLinks: number;
   links: RuleEntry[];
+  /** Screen 11: when the quiet-place question is asked (brief 4.5). */
+  quietPlaceQuestion: Condition;
 }
 
 /** [PROVISIONAL] safety thresholds for the Snapshot (brief 8.2). */

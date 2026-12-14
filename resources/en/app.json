@@ -1,0 +1,195 @@
+{
+  "_source": "PLACEHOLDER. Strings marked in _fromBrief are quoted from LTW Developer Brief v1; every other string is a stand-in written by the developer so the screens can be built. All of it must be replaced word for word from Screen Copy v5.1 + Corrections v7 (or v5.2). Do not edit wording here; flag problems instead. Safety texts (crisis, exits, warnings) also need sign-off from the safety reviewer and Ivana.",
+  "_fromBrief": [
+    "consent.changeMind", "consent.howWeUse", "welcome.signIn",
+    "crisis.free", "crisis.danger", "crisis.close", "crisis.otherNumbers",
+    "medicines.options", "tried.items", "tried.outcomes", "fitsLife.time.options", "fitsLife.energy.options",
+    "fitsLife.quiet.options", "aboutYou.roles.options.none", "result.changeTopic", "footer"
+  ],
+  "appName": "LTW",
+  "common": {
+    "continue": "Continue",
+    "back": "Back",
+    "retry": "Try again",
+    "startAgain": "Back to the start",
+    "offline": "We can't connect right now. Check your connection and try again.",
+    "serverError": "Something went wrong on our side. Please try again.",
+    "required": "Please answer to continue."
+  },
+  "footer": {
+    "approach": "Our approach",
+    "support": "Support",
+    "notMedical": "Not medical care"
+  },
+  "welcome": {
+    "title": "A small step for how you feel right now",
+    "body": "Answer a few questions (about 2.5 minutes) and get one small step to try.",
+    "start": "Start",
+    "signIn": "Already started? Sign in",
+    "signInLater": "Sign-in comes in a later version of this build."
+  },
+  "consent": {
+    "title": "Before we start",
+    "ageLabel": "How old are you?",
+    "ageHint": "In years",
+    "ageInvalid": "Please enter your age in years.",
+    "healthLabel": "I agree that LTW uses my answers about my health to suggest steps for me.",
+    "healthRequired": "Please tick the box to continue.",
+    "changeMind": "You can change your mind at any time.",
+    "howWeUse": "How we use your data",
+    "textVersion": "consent-health-placeholder-0"
+  },
+  "safetyCheck": {
+    "title": "A quick safety check",
+    "lead": "Tick anything that applies to you.",
+    "items": {
+      "pregnancy_birth_breastfeeding": "I'm pregnant, or gave birth or breastfed in the last 12 months",
+      "cancer": "I have or have had cancer (including cancer of the breast, ovary or uterus)",
+      "serious_illness": "I have another serious illness",
+      "unusual_bleeding": "I've had bleeding after menopause, after sex or between periods",
+      "weight_loss": "I've lost weight without a reason",
+      "new_lump": "I've found a new lump"
+    },
+    "none": "None of these apply to me"
+  },
+  "topic": {
+    "title": "What's hardest right now?"
+  },
+  "statements": {
+    "progress": "{topic}"
+  },
+  "safetyQuestion": {
+    "title": "[PLACEHOLDER] Can we check how you are?",
+    "question": "[PLACEHOLDER] Have you had thoughts of harming yourself?",
+    "options": { "yes": "Yes", "no": "No", "preferNotToSay": "Prefer not to say" }
+  },
+  "crisis": {
+    "title": "[PLACEHOLDER] You don't have to deal with this alone",
+    "free": "These services are free, and the people there are trained to listen.",
+    "danger": "If you're in danger right now, call {number}.",
+    "close": "Close",
+    "otherNumbers": "Not in {country}? See other numbers",
+    "call": "Call {number}",
+    "emergencyLabel": "Emergency",
+    "noHelplines": "[PLACEHOLDER] Helpline numbers for this country are waiting for the safety reviewer."
+  },
+  "countries": { "PH": "the Philippines", "MY": "Malaysia" },
+  "exit": {
+    "age": {
+      "title": "[PLACEHOLDER] LTW isn't the right fit for you right now",
+      "body": "[PLACEHOLDER] LTW is made for women aged 38 to 55. Thank you for your interest.",
+      "questions": []
+    },
+    "pregnancy": {
+      "title": "[PLACEHOLDER] Please talk to your doctor or midwife first",
+      "body": "[PLACEHOLDER] Your body is going through other changes right now. Your doctor or midwife can help. Questions you can ask:",
+      "questions": ["[Placeholder question 1]", "[Placeholder question 2]", "[Placeholder question 3]"]
+    },
+    "serious_illness": {
+      "title": "[PLACEHOLDER] Please talk to your doctor first",
+      "body": "[PLACEHOLDER] With your health history, your doctor is the right person to help. Questions you can ask:",
+      "questions": ["[Placeholder question 1]", "[Placeholder question 2]", "[Placeholder question 3]"]
+    },
+    "see_doctor_first": {
+      "title": "[PLACEHOLDER] Please see your doctor first",
+      "body": "[PLACEHOLDER] This is worth checking with your doctor. You're welcome back after the check-up.",
+      "questions": []
+    }
+  },
+  "aboutYou": {
+    "title": "A bit about you",
+    "periods": {
+      "label": "[PLACEHOLDER] How are your periods?",
+      "options": {
+        "regular": "[Placeholder] Regular",
+        "irregular": "[Placeholder] Irregular",
+        "stopped": "[Placeholder] Stopped"
+      }
+    },
+    "roles": {
+      "label": "[PLACEHOLDER] What do you carry day to day?",
+      "options": {
+        "work": "[Placeholder] Work",
+        "caring_children": "[Placeholder] Caring for children",
+        "caring_parents": "[Placeholder] Caring for parents",
+        "none": "None of these"
+      }
+    }
+  },
+  "medicines": {
+    "title": "Medicines and conditions",
+    "lead": "Tick any that apply.",
+    "options": {
+      "hrt": "HRT",
+      "hormonal_contraception": "Hormonal contraception",
+      "mood_sleep_medicines": "Medicines for mood or sleep",
+      "thyroid": "Thyroid",
+      "none": "None of these",
+      "prefer_not_to_say": "Prefer not to say"
+    }
+  },
+  "tried": {
+    "title": "What have you tried?",
+    "lead": "Tick anything you've tried.",
+    "outcomeLabel": "How did it go?",
+    "items": {
+      "sleep_routine": "Changed my sleep routine",
+      "breathing": "Breathing, relaxation or a meditation app",
+      "less_coffee": "Cut down on coffee or tea",
+      "moved_more": "Moved more (walking, exercise)",
+      "writing": "Writing things down",
+      "talked_close": "Talked to someone close",
+      "talked_doctor": "Talked to a doctor",
+      "supplements": "Supplements",
+      "something_else": "Something else"
+    },
+    "outcomes": {
+      "helped": "It helped",
+      "no_change": "No change",
+      "worse": "It made things worse",
+      "too_hard": "Too hard to keep up"
+    }
+  },
+  "fitsLife": {
+    "title": "Fits your life",
+    "time": {
+      "label": "How much time do you have most days?",
+      "options": { "5": "A few minutes", "15": "About 15 minutes", "30": "Up to half an hour" }
+    },
+    "energy": {
+      "label": "How is your energy?",
+      "options": { "low": "Very low", "some": "Low, but I have a little to spare" }
+    },
+    "quiet": {
+      "label": "Do you have a quiet place at night?",
+      "options": { "yes": "Yes", "notReally": "Not really" }
+    }
+  },
+  "result": {
+    "title": "Your Snapshot",
+    "loading": "Putting your Snapshot together…",
+    "doctorWarning": "[PLACEHOLDER] It's worth talking to a doctor about how you've been feeling.",
+    "supportLink": "[PLACEHOLDER] If you'd like to talk to someone, see Support.",
+    "areasTitle": "Your four areas",
+    "herWordsTitle": "In your words",
+    "linksTitle": "How things link up",
+    "changeTopic": "Change what matters first",
+    "nextNote": "[PLACEHOLDER] Your first step and saving your Snapshot come in a later version of this build."
+  },
+  "support": {
+    "title": "Support",
+    "lead": "If you'd like to talk to someone, these services can help."
+  },
+  "approach": {
+    "title": "Our approach",
+    "body": "[PLACEHOLDER] Our approach v7 is not in this build yet."
+  },
+  "privacy": {
+    "title": "How we use your data",
+    "body": "[PLACEHOLDER] Text from counsel is not in this build yet."
+  },
+  "notMedical": {
+    "title": "Not medical care",
+    "body": "[PLACEHOLDER] LTW gives no medical advice, no diagnosis and no medicine advice."
+  }
+}

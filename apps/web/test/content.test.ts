@@ -1,0 +1,64 @@
+/** Every id the screens can show has text in resources/en (CLAUDE.md rule 2). */
+import { describe, expect, it } from 'vitest';
+import snapshotRules from '../../../content/snapshot-rules.json';
+import entryRules from '../../../content/safety-entry.json';
+import { t, tList } from '../src/copy.js';
+import { FALLBACK_NUMBERS, countryFromTimeZone } from '../src/crisis.js';
+import { STATEMENTS, TOPICS } from '../src/rules.js';
+import { TRIED_WITHOUT_OUTCOME } from '../src/flow.js';
+import { optionIds } from '../src/copy.js';
+
+describe('copy covers every id', () => {
+  it('statements, topics, area words, patterns and links', () => {
+    for (const topic of TOPICS) {
+      expect(t(`snapshot.topics.${topic}`)).not.toBe('');
+      for (const s of STATEMENTS[topic]) expect(t(`snapshot.statements.${s}`)).not.toBe('');
+    }
+    for (const band of snapshotRules.areaWords) expect(t(`snapshot.areaWords.${band.key}`)).not.toBe('');
+    for (const p of snapshotRules.patterns) {
+      expect(t(`snapshot.patterns.${p.id}.name`)).not.toBe('');
+      expect(t(`snapshot.patterns.${p.id}.line`)).not.toBe('');
+    }
+    for (const l of snapshotRules.links) expect(t(`snapshot.links.${l.id}`)).not.toBe('');
+  });
+
+  it('safety-check items and every exit type', () => {
+    for (const item of entryRules.safetyCheckItems) expect(t(`safetyCheck.items.${item.id}`)).not.toBe('');
+    for (const exit of entryRules.exitOrder) {
+      expect(t(`exit.${exit}.title`)).not.toBe('');
+      expect(t(`exit.${exit}.body`)).not.toBe('');
+    }
+    // Pregnancy and serious illness exits come "with three questions she can ask" (brief 8.1).
+    expect(tList('exit.pregnancy.questions')).toHaveLength(3);
+    expect(tList('exit.serious_illness.questions')).toHaveLength(3);
+  });
+
+  it('the 9a "None of these" option uses the rules id', () => {
+    expect(optionIds('aboutYou.roles.options')).toContain(snapshotRules.roles.noneId);
+  });
+
+  it('items without an outcome exist on screen 10', () => {
+    for (const id of TRIED_WITHOUT_OUTCOME) expect(optionIds('tried.items')).toContain(id);
+  });
+
+  it('throws on a missing key instead of showing invented text', () => {
+    expect(() => t('nope.missing')).toThrow(/Missing copy/);
+  });
+});
+
+describe('crisis numbers (brief 8.5)', () => {
+  it('ship a built-in list where every country has an emergency number and a name', () => {
+    expect(FALLBACK_NUMBERS.length).toBeGreaterThan(0);
+    for (const c of FALLBACK_NUMBERS) {
+      expect(c.emergency).toMatch(/^\d+$/);
+      expect(t(`countries.${c.id}`)).not.toBe('');
+    }
+  });
+
+  it('find the country from the time zone', () => {
+    expect(countryFromTimeZone('Asia/Manila')?.id).toBe('PH');
+    expect(countryFromTimeZone('Asia/Kuala_Lumpur')?.id).toBe('MY');
+    expect(countryFromTimeZone('Europe/Belgrade')).toBeNull();
+    expect(countryFromTimeZone(undefined)).toBeNull();
+  });
+});

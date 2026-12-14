@@ -52,6 +52,7 @@ export function scoreSnapshot(
     },
     answerPoints: (answer) => rules.answerPoints[answer],
     hasRoleOtherThanNone: () => input.roles.some((r) => r !== rules.roles.noneId),
+    chosenTopic: () => input.chosenTopic,
   };
 
   const topicOrder = [input.chosenTopic, ...rules.topics.filter((t) => t !== input.chosenTopic)];

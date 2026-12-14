@@ -1,0 +1,17 @@
+{
+  "version": "safety-entry-0.1.0",
+  "date": "2026-12-14",
+  "status": "PROVISIONAL",
+  "note": "All values in this file are [PROVISIONAL] until the safety reviewer confirms them (brief 8, 12.4). Changes need sign-off from the safety reviewer and Ivana. Item ids are placeholders until Screen Copy names the items on screen 3. The order of exits when more than one item is ticked is NOT in the brief (open question, see README); exitOrder follows the order of the table in brief 8.1.",
+  "source": "LTW Developer Brief v1 (unified), section 8.1",
+  "age": { "min": 18, "rangeMin": 38, "rangeMax": 55 },
+  "exitOrder": ["age", "pregnancy", "serious_illness", "see_doctor_first"],
+  "safetyCheckItems": [
+    { "id": "pregnancy_birth_breastfeeding", "exit": "pregnancy" },
+    { "id": "cancer", "exit": "serious_illness" },
+    { "id": "serious_illness", "exit": "serious_illness" },
+    { "id": "unusual_bleeding", "exit": "see_doctor_first" },
+    { "id": "weight_loss", "exit": "see_doctor_first" },
+    { "id": "new_lump", "exit": "see_doctor_first" }
+  ]
+}
