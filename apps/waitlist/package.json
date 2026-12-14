@@ -1,0 +1,11 @@
+{
+  "name": "@ltw/waitlist",
+  "version": "0.0.0",
+  "description": "Waitlist page. No third-party tracking.",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

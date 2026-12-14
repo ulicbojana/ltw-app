@@ -5,7 +5,7 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present",
     "check": "npm run typecheck && npm test",
     "db:migrate": "tsx src/db/cli.ts"
   },
@@ -21,6 +21,10 @@
     "vitest": "^5.1.2"
   },
   "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "dependencies": {
     "kysely": "^0.29.9",
     "pg": "^8.23.1"

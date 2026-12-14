@@ -1,0 +1,11 @@
+{
+  "name": "@ltw/engine",
+  "version": "0.0.0",
+  "description": "Pure, deterministic rules engine (Snapshot scoring, step selection, patterns, safety routes). No I/O.",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}
