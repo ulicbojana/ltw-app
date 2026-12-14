@@ -1,4 +1,4 @@
-import type { Answer, FramedTopic, SnapshotSafety, StatementId, TopicId } from '../../snapshot/types.js';
+import type { Answer, FramedTopic, SnapshotSafety, StatementId, TopicId } from '@ltw/engine';
 
 /**
  * What each encrypted vault column holds. These are stored as JSON inside a sealed

@@ -3,8 +3,8 @@ import type { ColumnsComplete, ColumnsOf } from '../columns.js';
 
 /**
  * Kysely types for the identity database. They mirror
- * src/db/identity/migrations/*.sql; `identityColumns` below is checked against the
- * migrated database in test/db/identity.test.ts, and against these types by the compiler.
+ * apps/api/src/db/identity/migrations/*.sql; `identityColumns` below is checked against the
+ * migrated database in apps/api/test/db/identity.test.ts, and against these types by the compiler.
  *
  * No health answers here (brief 10.4).
  */

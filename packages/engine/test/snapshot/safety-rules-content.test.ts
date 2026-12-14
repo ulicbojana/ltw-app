@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import rulesJson from '../../content/snapshot-rules.json';
-import safetyJson from '../../content/safety-snapshot.json';
-import copy from '../../resources/en/snapshot.json';
+import rulesJson from '../../../../content/snapshot-rules.json';
+import safetyJson from '../../../../content/safety-snapshot.json';
+import copy from '../../../../resources/en/snapshot.json';
 import { parseSnapshotRules, parseSnapshotSafetyRules, RulesError, scoreSnapshot } from '../../src/snapshot/index.js';
 import { input, rules, score } from './helpers.js';
 

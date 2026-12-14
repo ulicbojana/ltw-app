@@ -1,11 +1,11 @@
 import type { ColumnType, Generated } from 'kysely';
-import type { TopicId } from '../../snapshot/types.js';
+import type { TopicId } from '@ltw/engine';
 import type { ColumnsComplete, ColumnsOf } from '../columns.js';
 
 /**
- * Kysely types for the vault database. They mirror src/db/vault/migrations/*.sql.
- * `*_enc` columns hold sealed payloads (src/db/vault/crypto.ts); what each one contains is
- * typed in src/db/vault/payloads.ts.
+ * Kysely types for the vault database. They mirror apps/api/src/db/vault/migrations/*.sql.
+ * `*_enc` columns hold sealed payloads (apps/api/src/db/vault/crypto.ts); what each one contains is
+ * typed in apps/api/src/db/vault/payloads.ts.
  *
  * Ids are made by the app (UUID), so a payload can be sealed before the row is inserted.
  */
