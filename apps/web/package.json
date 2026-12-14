@@ -1,0 +1,11 @@
+{
+  "name": "@ltw/web",
+  "version": "0.0.0",
+  "description": "PWA client (Preact + Vite).",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

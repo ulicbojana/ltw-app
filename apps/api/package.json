@@ -1,0 +1,11 @@
+{
+  "name": "@ltw/api",
+  "version": "0.0.0",
+  "description": "HTTP API (Fastify). Runs the engine on the server.",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

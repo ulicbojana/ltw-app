@@ -1,0 +1,11 @@
+{
+  "name": "@ltw/admin",
+  "version": "0.0.0",
+  "description": "Admin console (separate app and deploy).",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

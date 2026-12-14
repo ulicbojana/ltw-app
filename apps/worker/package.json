@@ -1,0 +1,11 @@
+{
+  "name": "@ltw/worker",
+  "version": "0.0.0",
+  "description": "Background jobs and scheduled reminders (pg-boss).",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}
