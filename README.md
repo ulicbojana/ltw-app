@@ -34,7 +34,11 @@ Safety comes first: callers must act on `result.safety` before showing pattern, 
 
 ### Open questions (not decided here; see brief 1 — raise in the shared channel)
 
-1. **Screen 13 tie without her topic.** "On a tie, her own topic is framed" does not cover a tie between two other topics (e.g. she chose Sleep, Mood = Body = 8). The scorer returns `{ status: 'unresolved_tie', topics }` instead of choosing.
-2. **Order of "her words".** The brief does not say. Current order: her chosen topic first, then Sleep, Mood, Focus, Body (the order she saw them), statements in s1..s4 order.
-3. **Pattern and links when personalisation stops** (m3 and m4 both Almost always). 8.2 says no step that session; it does not say whether the pattern name and links still show. The scorer still computes them and sets `safety.personalisationStopped`.
-4. **Role ids for screen 9a.** The brief lists no role values. The "None of these" id is set in the rules (`roles.noneId`, currently `"none"`).
+Checked against the brief on 14 Dec 2026: none of the four is answered there.
+
+1. **Screen 13 tie without her topic.** Brief 4.4 (end): "On screen 13 the topic with the highest score is framed … on a tie, her own topic is framed." That does not cover a tie between two other topics (e.g. she chose Sleep, Mood = Body = 8). The scorer returns `{ status: 'unresolved_tie', topics }` instead of choosing. **Open.**
+2. **Order of "her words".** Brief 4.2 (under the statement table): "Her words: on the result, the statements she answered Often or Almost always." No order is given. Current order: her chosen topic first, then Sleep, Mood, Focus, Body (the order she saw them), statements in s1..s4 order. **Open.**
+3. **Pattern and links when personalisation stops** (m3 and m4 both Almost always). Brief 8.2: "Personalisation stops: no step in that session." It says nothing about the pattern name and links. The scorer still computes them and sets `safety.personalisationStopped`. **Open.**
+4. **Role ids for screen 9a.** Brief 4.1 lists 9a only as "Periods and roles"; 4.4 link rule 3 names only "None of these". No role values are listed (they may be in Screen Copy, which is not in this repo). The "None of these" id is set in the rules (`roles.noneId`, currently `"none"`). **Open.**
+
+The technical plan's open questions (Q1–Q11) are in `docs/technical-plan.md`, section 12.
