@@ -1,0 +1,21 @@
+{
+  "version": "safety-snapshot-0.1.0",
+  "date": "2026-12-14",
+  "status": "PROVISIONAL",
+  "note": "All values in this file are [PROVISIONAL] until the safety reviewer confirms them (brief 8, 12.4). Changes need sign-off from the safety reviewer and Ivana.",
+  "source": "LTW Developer Brief v1 (unified), section 8.2",
+  "rules": {
+    "showSafetyQuestion": {
+      "any": [
+        { "statementAtLeast": { "statement": "m3", "answer": "often" } },
+        { "statementAtLeast": { "statement": "m4", "answer": "almostAlways" } }
+      ]
+    },
+    "stopPersonalisation": {
+      "all": [
+        { "statementAtLeast": { "statement": "m3", "answer": "almostAlways" } },
+        { "statementAtLeast": { "statement": "m4", "answer": "almostAlways" } }
+      ]
+    }
+  }
+}

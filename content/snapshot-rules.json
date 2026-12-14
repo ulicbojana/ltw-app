@@ -1,0 +1,161 @@
+{
+  "version": "snapshot-rules-1.0.0",
+  "date": "2026-12-14",
+  "source": "LTW Developer Brief v1 (unified), sections 4.2-4.4",
+  "topics": ["sleep", "mood", "focus", "body"],
+  "statements": {
+    "sleep": ["s1", "s2", "s3", "s4"],
+    "mood": ["m1", "m2", "m3", "m4"],
+    "focus": ["f1", "f2", "f3", "f4"],
+    "body": ["b1", "b2", "b3", "b4"]
+  },
+  "answerPoints": {
+    "never": 0,
+    "sometimes": 1,
+    "often": 2,
+    "almostAlways": 3
+  },
+  "preferNotToSay": {
+    "allowedFor": ["b4"],
+    "points": 0
+  },
+  "areaWords": [
+    { "min": 9, "max": 12, "key": "a_lot" },
+    { "min": 6, "max": 8, "key": "quite_a_bit" },
+    { "min": 3, "max": 5, "key": "a_little" },
+    { "min": 0, "max": 2, "key": "not_much" }
+  ],
+  "herWordsMinAnswer": "often",
+  "roles": {
+    "noneId": "none"
+  },
+  "patterns": [
+    {
+      "id": "tired_but_wired",
+      "when": {
+        "all": [
+          { "topicScoreAtLeast": { "topic": "sleep", "min": 6 } },
+          {
+            "any": [
+              { "statementAtLeast": { "statement": "m1", "answer": "often" } },
+              { "statementAtLeast": { "statement": "m2", "answer": "often" } },
+              { "statementAtLeast": { "statement": "s1", "answer": "often" } }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "running_on_empty",
+      "when": {
+        "all": [
+          { "topicScoreAtLeast": { "topic": "sleep", "min": 6 } },
+          { "topicScoreAtLeast": { "topic": "focus", "min": 6 } }
+        ]
+      }
+    },
+    {
+      "id": "running_hot",
+      "when": {
+        "all": [
+          { "topicScoreAtLeast": { "topic": "body", "min": 6 } },
+          {
+            "any": [
+              { "statementAtLeast": { "statement": "b1", "answer": "often" } },
+              { "statementAtLeast": { "statement": "s3", "answer": "often" } }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "stretched_thin",
+      "when": { "topicScoreAtLeast": { "topic": "mood", "min": 6 } }
+    },
+    {
+      "id": "foggy_days",
+      "when": { "topicScoreAtLeast": { "topic": "focus", "min": 6 } }
+    },
+    {
+      "id": "a_lot_on_your_plate",
+      "when": { "always": true }
+    }
+  ],
+  "maxLinks": 2,
+  "links": [
+    {
+      "id": "nights_and_shorter_fuse",
+      "when": {
+        "all": [
+          {
+            "any": [
+              { "statementAtLeast": { "statement": "s1", "answer": "often" } },
+              { "statementAtLeast": { "statement": "s2", "answer": "often" } }
+            ]
+          },
+          {
+            "any": [
+              { "statementAtLeast": { "statement": "m1", "answer": "often" } },
+              { "statementAtLeast": { "statement": "m2", "answer": "often" } }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "broken_nights_and_focus",
+      "when": {
+        "all": [
+          {
+            "any": [
+              { "statementAtLeast": { "statement": "s1", "answer": "often" } },
+              { "statementAtLeast": { "statement": "s2", "answer": "often" } }
+            ]
+          },
+          {
+            "any": [
+              { "statementAtLeast": { "statement": "f1", "answer": "often" } },
+              { "statementAtLeast": { "statement": "f2", "answer": "often" } }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "load_you_carry",
+      "when": {
+        "all": [
+          { "statementAtLeast": { "statement": "s4", "answer": "often" } },
+          { "hasRoleOtherThanNone": true }
+        ]
+      }
+    },
+    {
+      "id": "heat_day_and_night",
+      "when": {
+        "all": [
+          { "statementAtLeast": { "statement": "s3", "answer": "often" } },
+          { "statementAtLeast": { "statement": "b1", "answer": "often" } }
+        ]
+      }
+    },
+    {
+      "id": "not_yourself_and_doubting",
+      "when": {
+        "all": [
+          { "statementAtLeast": { "statement": "m4", "answer": "often" } },
+          { "statementAtLeast": { "statement": "f4", "answer": "often" } }
+        ]
+      }
+    },
+    {
+      "id": "low_and_running_on_empty",
+      "when": {
+        "all": [
+          { "statementAtLeast": { "statement": "m3", "answer": "often" } },
+          { "statementAtLeast": { "statement": "s4", "answer": "often" } }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "_source": "PLACEHOLDER from LTW Developer Brief v1 sections 4.2-4.4. Must be replaced word for word from Screen Copy v5.1 + Corrections v7 (or v5.2). Do not edit wording here.",
+  "leadIn": "In the last two weeks, how often...",
+  "topics": {
+    "sleep": "Sleep",
+    "mood": "Mood",
+    "focus": "Focus",
+    "body": "Body"
+  },
+  "answers": {
+    "never": "Never",
+    "sometimes": "Sometimes",
+    "often": "Often",
+    "almostAlways": "Almost always",
+    "preferNotToSay": "Prefer not to say"
+  },
+  "statements": {
+    "s1": "I'm exhausted but can't switch off at night",
+    "s2": "I wake in the early hours and can't get back to sleep",
+    "s3": "I wake up hot or sweaty at night",
+    "s4": "I feel drained during the day",
+    "m1": "I lose my patience more than I used to",
+    "m2": "I feel anxious or on edge without a clear reason",
+    "m3": "I feel low or tearful",
+    "m4": "I don't feel like myself",
+    "f1": "I lose words or names mid-sentence",
+    "f2": "I find it hard to focus at work or at home",
+    "f3": "I forget why I walked into a room",
+    "f4": "I doubt myself more than I used to",
+    "b1": "I get sudden waves of heat during the day",
+    "b2": "My joints or muscles ache",
+    "b3": "I notice my body changing shape, even with the same habits",
+    "b4": "I have less interest in sex"
+  },
+  "areaWords": {
+    "a_lot": "A lot",
+    "quite_a_bit": "Quite a bit",
+    "a_little": "A little",
+    "not_much": "Not much"
+  },
+  "patterns": {
+    "tired_but_wired": {
+      "name": "Tired but wired",
+      "line": "Exhausted by day, switched on at night."
+    },
+    "running_on_empty": {
+      "name": "Running on empty",
+      "line": "Low on sleep, low on energy, stretched for focus."
+    },
+    "running_hot": {
+      "name": "Running hot",
+      "line": "Heat by day and night, and a body that feels different."
+    },
+    "stretched_thin": {
+      "name": "Stretched thin",
+      "line": "More on edge, less like yourself."
+    },
+    "foggy_days": {
+      "name": "Foggy days",
+      "line": "Harder to focus, easier to doubt yourself."
+    },
+    "a_lot_on_your_plate": {
+      "name": "A lot on your plate",
+      "line": "A few things adding up."
+    }
+  },
+  "links": {
+    "nights_and_shorter_fuse": "Nights that don't settle, and a shorter fuse by day",
+    "broken_nights_and_focus": "Broken nights, and how hard it is to focus the next day",
+    "load_you_carry": "The load you carry, and how drained you feel",
+    "heat_day_and_night": "Heat by day, and waking warm at night",
+    "not_yourself_and_doubting": "Not feeling like yourself, and doubting yourself more",
+    "low_and_running_on_empty": "Feeling low, and running on empty"
+  },
+  "framedTopic": "We'd suggest starting here"
+}
