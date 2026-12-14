@@ -43,6 +43,20 @@ Checked against the brief on 14 Dec 2026: none of the four is answered there.
 3. **Pattern and links when personalisation stops** (m3 and m4 both Almost always). Brief 8.2: "Personalisation stops: no step in that session." It says nothing about the pattern name and links. The scorer still computes them and sets `safety.personalisationStopped`. **Open.**
 4. **Role ids for screen 9a.** Brief 4.1 lists 9a only as "Periods and roles"; 4.4 link rule 3 names only "None of these". No role values are listed (they may be in Screen Copy, which is not in this repo). The "None of these" id is set in the rules (`roles.noneId`, currently `"none"`). **Open.**
 
+## API (plan section 6.1)
+
+`apps/api/src/http/` — Fastify server. Start it with `npm start -w @ltw/api` (`PORT`, `HOST`, `RATE_LIMIT_PER_MINUTE`, `TRUST_PROXY=true` behind a proxy).
+
+### `POST /v1/snapshot/score` — compute only, nothing stored
+
+Body: `{ chosenTopic, answers: { s1: "never" | "sometimes" | "often" | "almostAlways" | "preferNotToSay", ... }, roles: [...] }`. Runs `scoreSnapshot` with the rules in `content/` and returns ids only, with `safety` first and `stored: false`.
+
+- **Stores nothing and writes no decision log.** Before screen 16 the server only computes (brief 9.4). Whether a decision log is written before an account exists is open question **Q2** (`docs/technical-plan.md`, section 12); until it is decided this route has no database access.
+- Request bodies are never logged; request log lines carry method, route, status and time only (no IP). Error responses never echo submitted values.
+- Topic scores are not returned (area words only).
+- Rate limited per IP; `Cache-Control: no-store`.
+- When `safety.personalisationStopped` is true, pattern and links are still returned as the engine computes them (open question 3 above).
+
 ## Data model (plan section 4)
 
 `apps/api/src/db/` (package `@ltw/api`) — two separate PostgreSQL databases, identity and vault, linked only by the pseudonymous `pid`. Plain SQL migrations, Kysely types, per-user envelope encryption for the vault. Details, what the database enforces, and what still waits on open questions: `docs/data-model.md`.
