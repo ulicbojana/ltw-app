@@ -41,4 +41,15 @@ Checked against the brief on 14 Dec 2026: none of the four is answered there.
 3. **Pattern and links when personalisation stops** (m3 and m4 both Almost always). Brief 8.2: "Personalisation stops: no step in that session." It says nothing about the pattern name and links. The scorer still computes them and sets `safety.personalisationStopped`. **Open.**
 4. **Role ids for screen 9a.** Brief 4.1 lists 9a only as "Periods and roles"; 4.4 link rule 3 names only "None of these". No role values are listed (they may be in Screen Copy, which is not in this repo). The "None of these" id is set in the rules (`roles.noneId`, currently `"none"`). **Open.**
 
+## Data model (plan section 4)
+
+`src/db/` — two separate PostgreSQL databases, identity and vault, linked only by the pseudonymous `pid`. Plain SQL migrations, Kysely types, per-user envelope encryption for the vault. Details, what the database enforces, and what still waits on open questions: `docs/data-model.md`.
+
+```
+npm run db:migrate -- identity   # IDENTITY_DATABASE_URL
+npm run db:migrate -- vault      # VAULT_DATABASE_URL
+```
+
+Tests run on PGlite (PostgreSQL in WebAssembly), so `npm test` needs no Docker or database server.
+
 The technical plan's open questions (Q1–Q11) are in `docs/technical-plan.md`, section 12.

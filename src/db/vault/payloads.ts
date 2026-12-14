@@ -1,0 +1,110 @@
+import type { Answer, FramedTopic, SnapshotSafety, StatementId, TopicId } from '../../snapshot/types.js';
+
+/**
+ * What each encrypted vault column holds. These are stored as JSON inside a sealed
+ * payload, so adding an optional field needs no migration. Values are ids, never text
+ * (texts live in resource files).
+ *
+ * Fields still waiting on decisions are marked; nothing here decides them.
+ */
+
+/** snapshot.payload_enc (brief 4, 10.3: answers, scores, pattern, links). */
+export interface SnapshotPayload {
+  answers: Record<StatementId, Answer>;
+  /** Screen 9a role ids. The list of ids is README question 4. */
+  roles: string[];
+  /** Screen 9b ids; used only for the treatment note (brief 5.5). */
+  treatments: string[];
+  /** Screen 10: cards she removed. */
+  removedCardIds: string[];
+  /** Fits her life: time, energy, quiet place (brief 5.3, 5.4). Ids from the rules. */
+  fitsLife: { minutes: number | null; energy: string | null; quietPlace: boolean | null };
+  topicScores: Record<TopicId, number>;
+  areaWords: Record<TopicId, string>;
+  /** Order is README question 2. */
+  herWords: StatementId[];
+  unanswered: StatementId[];
+  pattern: string;
+  links: string[];
+  /** A tie without her topic is README question 1, kept as `unresolved_tie`. */
+  framedTopic: FramedTopic;
+  /** Pattern/links when personalisation stops: README question 3. */
+  safety: SnapshotSafety;
+  /** Cards rejected before saving ("I've tried this before", "Not for me right now"). */
+  rejectedBeforeSave: { cardId: string; kind: 'tried_before' | 'not_for_me' }[];
+}
+
+/** decision_log.details_enc (brief 5, CLAUDE.md rule 6). Display in the console: [QUESTION Q5]. */
+export interface DecisionDetailsPayload {
+  /** sha256 of the canonical engine input, so a replay can prove "same inputs". */
+  inputsDigest: string;
+  candidates: { cardId: string; points: Record<string, number>; total: number }[];
+  filtered: { cardId: string; filter: string }[];
+  tieBreak: string[];
+  reasonKey: string | null;
+  version: 'lighter' | 'standard' | 'next' | null;
+}
+
+/** step.payload_enc. */
+export interface StepPayload {
+  /** "Chosen for you because…" (brief 5.4), as a resource key. */
+  reasonKey: string;
+  /** Review outcome that ended the step, if any (brief 7.1). */
+  outcome: string | null;
+}
+
+export type DayRating = 0 | 1 | 2 | 3 | 4;
+export type Tried = 'yes' | 'partly' | 'no';
+
+/** checkin.payload_enc. Fields from brief 6.1 ("Stored per check-in"). */
+export interface CheckinPayload {
+  dayRating: DayRating;
+  tried: Tried;
+  /** Only when tried = 'no'. */
+  barrier: 'time' | 'energy' | 'space_or_privacy' | 'forgot' | 'didnt_feel_right' | null;
+  /** 0–3, the topic question for her step. */
+  topicAnswer: 0 | 1 | 2 | 3;
+  /** Sleep only: No · Once · A few times · Many times. */
+  wakings: 0 | 1 | 2 | 3 | null;
+  /** Reason ids from the matrix (5.6). "Not sure" may be stored but never counts (CLAUDE.md rule 13). */
+  reasons: string[];
+  /** "Anything else today?": other topics and their one answer (0–3). */
+  otherTopics: { topic: TopicId; answer: 0 | 1 | 2 | 3 }[];
+  unusualBleeding: boolean;
+  /** Screen 21 report from this check-in, if any. */
+  unusualReport: 'bleeding' | 'lump' | 'weight_loss' | 'something_else' | null;
+}
+
+/** card_answer.payload_enc (brief 6.2). Option ids from the card's `opts`; `didnt_happen` for `na` cards. */
+export interface CardAnswerPayload {
+  answer: string;
+}
+
+/** review.payload_enc (brief 7.1). */
+export interface ReviewPayload {
+  statementAnswers: Record<StatementId, 0 | 1 | 2 | 3>;
+  otherTopics: { topic: TopicId; compared: 'better' | 'same' | 'harder' }[];
+  stepEase: string;
+  somethingElse: string[];
+  startScore: number;
+  nowScore: number;
+  triedSum: number;
+  outcome: string;
+}
+
+/** pattern_event.payload_enc (brief 6.4). */
+export interface PatternPayload {
+  reasonKey: string;
+  n: number;
+  m: number;
+}
+
+export interface SealedPayloads {
+  snapshot: SnapshotPayload;
+  decision_log: DecisionDetailsPayload;
+  step: StepPayload;
+  checkin: CheckinPayload;
+  card_answer: CardAnswerPayload;
+  review: ReviewPayload;
+  pattern_event: PatternPayload;
+}

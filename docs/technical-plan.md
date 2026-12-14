@@ -132,6 +132,8 @@ The link between identity and vault is the **pseudonymous ID (`pid`)**: a random
 
 ### 4.3 Tables (minimum from brief 10.3, plus what the rules need)
 
+Built in `src/db/` (14 Dec 2026). Differences from this section and new points (DM-1 to DM-6) are in `docs/data-model.md`.
+
 Day numbers count from 1 everywhere (CLAUDE.md rule 1). Every engine-produced row stores the `content_version` it used.
 
 **Identity DB**
