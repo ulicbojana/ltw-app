@@ -14,7 +14,7 @@ npm test        # tests only
 
 ## Snapshot scoring (brief 4.2–4.4, safety flags from 8.2)
 
-`src/snapshot/` — a pure, deterministic function, meant to run on the server:
+`packages/engine/src/snapshot/` (package `@ltw/engine`) — a pure, deterministic function, meant to run on the server:
 
 ```ts
 scoreSnapshot(input, rules, safetyRules) // → SnapshotResult
@@ -43,7 +43,7 @@ Checked against the brief on 14 Dec 2026: none of the four is answered there.
 
 ## Data model (plan section 4)
 
-`src/db/` — two separate PostgreSQL databases, identity and vault, linked only by the pseudonymous `pid`. Plain SQL migrations, Kysely types, per-user envelope encryption for the vault. Details, what the database enforces, and what still waits on open questions: `docs/data-model.md`.
+`apps/api/src/db/` (package `@ltw/api`) — two separate PostgreSQL databases, identity and vault, linked only by the pseudonymous `pid`. Plain SQL migrations, Kysely types, per-user envelope encryption for the vault. Details, what the database enforces, and what still waits on open questions: `docs/data-model.md`.
 
 ```
 npm run db:migrate -- identity   # IDENTITY_DATABASE_URL

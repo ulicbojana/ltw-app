@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 export type StoreName = 'identity' | 'vault';
 
-/** The two operations the runner needs. Adapters exist for `pg` (src/db/pg.ts) and PGlite (tests). */
+/** The two operations the runner needs. Adapters exist for `pg` (apps/api/src/db/pg.ts) and PGlite (tests). */
 export interface MigrationClient {
   /** Runs a script that may hold several statements, without parameters. */
   exec(sql: string): Promise<void>;

@@ -10,7 +10,7 @@ import type { VaultDatabase } from '../../src/db/vault/schema.js';
  * server is needed (works the same on Windows, Linux and CI). Each test gets a fresh database.
  */
 
-// Same type handling as src/db/pg.ts: date and int8 stay strings.
+// Same type handling as apps/api/src/db/pg.ts: date and int8 stay strings.
 const parsers = { 1082: (v: string) => v, 20: (v: string) => v };
 
 export async function newPGlite(loadDataDir?: Blob | File): Promise<PGlite> {

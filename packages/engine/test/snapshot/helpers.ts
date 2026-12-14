@@ -1,5 +1,5 @@
-import rulesJson from '../../content/snapshot-rules.json';
-import safetyJson from '../../content/safety-snapshot.json';
+import rulesJson from '../../../../content/snapshot-rules.json';
+import safetyJson from '../../../../content/safety-snapshot.json';
 import {
   parseSnapshotRules,
   parseSnapshotSafetyRules,

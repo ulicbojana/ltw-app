@@ -132,7 +132,7 @@ The link between identity and vault is the **pseudonymous ID (`pid`)**: a random
 
 ### 4.3 Tables (minimum from brief 10.3, plus what the rules need)
 
-Built in `src/db/` (14 Dec 2026). Differences from this section and new points (DM-1 to DM-6) are in `docs/data-model.md`.
+Built in `apps/api/src/db/` (14 Dec 2026). Differences from this section and new points (DM-1 to DM-6) are in `docs/data-model.md`.
 
 Day numbers count from 1 everywhere (CLAUDE.md rule 1). Every engine-produced row stores the `content_version` it used.
 
@@ -287,7 +287,7 @@ The prototype (v5 HTML) holds behaviour; the brief holds the rules. Porting mean
 
 | Order | Part | Brief | Status |
 |---|---|---|---|
-| 1 | Snapshot scoring: topic scores, area words, her words, pattern, links, screen-13 framing, 6a / stop-personalisation flags | 4.2–4.4, 8.2 | **Done** in `src/snapshot` (71 tests). Moves to `packages/engine/snapshot`. 4 open questions still waiting (README). |
+| 1 | Snapshot scoring: topic scores, area words, her words, pattern, links, screen-13 framing, 6a / stop-personalisation flags | 4.2–4.4, 8.2 | **Done** in `packages/engine/src/snapshot` (71 tests). 4 open questions still waiting (README). |
 | 2 | Content schema for cards (JSON fields from 5.1, `medNote` pending), matrix, filters input | 5.1, 5.6 | Next. Needs Cards JSON and Library v7. |
 | 3 | Step selection: filters → points → ties → version → reason line → fallback; decision log | 5.2–5.5 | |
 | 4 | Check-in evaluation: card-question timing (incl. missed days), patterns, offer cap, other-topic offer, 3-day pause | 6.1–6.4 | |

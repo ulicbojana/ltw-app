@@ -3,15 +3,15 @@
 | | |
 |---|---|
 | Status | **Draft**, follows `docs/technical-plan.md` section 4. Part of the 18 Dec 2026 review. |
-| Code | `src/db/` (schemas, migrations, runner, vault encryption), tests in `test/db/` |
+| Code | `apps/api/src/db/` (schemas, migrations, runner, vault encryption), tests in `apps/api/test/db/` |
 | Decides | Nothing the brief marks [OPEN] or [PROVISIONAL], nothing in plan questions Q1–Q11 or README questions 1–4. |
 
 ## Two databases
 
 | Database | Migrations | Types | Holds |
 |---|---|---|---|
-| Identity | `src/db/identity/migrations/` | `src/db/identity/schema.ts` | user, consent (+ screen-2 ticket), sessions, email links, reminders, push, subscription, payment events, offer events, admin users and roles, audit log, content versions and approvals |
-| Vault | `src/db/vault/migrations/` | `src/db/vault/schema.ts` | vault subject, data key, snapshot, step, card rejection, check-in, card answer, review, pattern event, warning state, safety event, decision log |
+| Identity | `apps/api/src/db/identity/migrations/` | `apps/api/src/db/identity/schema.ts` | user, consent (+ screen-2 ticket), sessions, email links, reminders, push, subscription, payment events, offer events, admin users and roles, audit log, content versions and approvals |
+| Vault | `apps/api/src/db/vault/migrations/` | `apps/api/src/db/vault/schema.ts` | vault subject, data key, snapshot, step, card rejection, check-in, card answer, review, pattern event, warning state, safety event, decision log |
 
 They are separate databases with separate URLs (`IDENTITY_DATABASE_URL`, `VAULT_DATABASE_URL`), linked only by `pid` (brief 10.4). Each database records which store it is, and the runner refuses to apply one store's migrations to the other.
 
@@ -40,7 +40,7 @@ Migrations are plain SQL files `0001_name.sql`, applied in order, each in a tran
 | One open warning per type. | vault: partial unique index | brief 8.3 |
 | Decision logs and safety events are never edited. | vault: triggers | brief 5, 8.5 |
 | No vault row without a vault subject; deleting the subject deletes all her rows and her key. | vault: foreign keys, cascade | plan 4.2 |
-| `date` columns stay `YYYY-MM-DD` strings, never shifted by a server time zone. | `src/db/pg.ts`, tested | CLAUDE.md rule 12 |
+| `date` columns stay `YYYY-MM-DD` strings, never shifted by a server time zone. | `apps/api/src/db/pg.ts`, tested | CLAUDE.md rule 12 |
 
 Everything that is a value (thresholds, link lifetimes, offer caps, the deletion period) stays in content or settings, not in the schema.
 
@@ -48,7 +48,7 @@ Everything that is a value (thresholds, link lifetimes, offer caps, the deletion
 
 - Each woman has her own 256-bit data key, stored only wrapped by a master key (`data_key`). Production wraps with the cloud key service; the provider is not chosen yet (plan 7). `LocalKeyProvider` is for development and tests and refuses to start when `NODE_ENV=production`.
 - Answer content lives only in the `*_enc` columns (AES-256-GCM). The sealed payload is bound to its table and `pid`, so a payload copied to another row of another woman, or to another table, does not open.
-- In clear: ids, `pid`, dates, day numbers, topic id, card id, states, content versions. Payload contents are typed in `src/db/vault/payloads.ts`.
+- In clear: ids, `pid`, dates, day numbers, topic id, card id, states, content versions. Payload contents are typed in `apps/api/src/db/vault/payloads.ts`.
 - `VaultKeyring.shred(pid)` deletes her key and all her vault rows.
 
 ## Points raised while building this (not decided here)
