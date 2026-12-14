@@ -64,6 +64,9 @@ function validateCondition(c: unknown, statementIds: Set<StatementId>, path: str
       }
       if (!isScaleAnswer(value.answer)) fail(`${path}.statementAtLeast has an unknown answer`);
       break;
+    case 'chosenTopicIs':
+      if (!isTopic(value)) fail(`${path}.chosenTopicIs must be a topic`);
+      break;
     case 'hasRoleOtherThanNone':
     case 'always':
       if (value !== true) fail(`${path}.${key} must be true`);
@@ -161,6 +164,7 @@ export function parseSnapshotRules(raw: unknown): SnapshotRules {
     fail('maxLinks must be a non-negative integer');
   }
   const links = validateRuleList(raw.links, statementIds, 'links');
+  const quietPlaceQuestion = validateCondition(raw.quietPlaceQuestion, statementIds, 'quietPlaceQuestion');
 
   return {
     version,
@@ -175,6 +179,7 @@ export function parseSnapshotRules(raw: unknown): SnapshotRules {
     patterns,
     maxLinks: raw.maxLinks,
     links,
+    quietPlaceQuestion,
   };
 }
 

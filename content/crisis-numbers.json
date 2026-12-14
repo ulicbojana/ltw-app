@@ -1,0 +1,11 @@
+{
+  "version": "crisis-numbers-0.1.0",
+  "date": "2026-12-14",
+  "status": "PROVISIONAL",
+  "note": "Safety content, [PROVISIONAL] until the safety reviewer confirms it (brief 8.5, 12.4: crisis numbers due 18 Dec). Changes need sign-off from the safety reviewer and Ivana. The client ships this file as the built-in fallback list (CLAUDE.md rule 10). Emergency numbers are the two named in brief 8.2 ('call [911/999]'). Helpline numbers are EMPTY on purpose: they must come from the safety reviewer, not from the developer. The time-zone lists are a developer guess for the launch markets (brief 8.5: country comes from time zone and IP).",
+  "source": "LTW Developer Brief v1 (unified), sections 8.2 and 8.5",
+  "countries": [
+    { "id": "PH", "timeZones": ["Asia/Manila"], "emergency": "911", "helplines": [] },
+    { "id": "MY", "timeZones": ["Asia/Kuala_Lumpur", "Asia/Kuching"], "emergency": "999", "helplines": [] }
+  ]
+}

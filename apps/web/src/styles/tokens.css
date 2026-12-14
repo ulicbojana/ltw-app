@@ -1,0 +1,36 @@
+/*
+ * Design tokens (brief 10.1: build on tokens so the theme can change without touching
+ * screens). PLACEHOLDER values: the visual design comes from Iva.
+ * Sizes in rem so the phone's text size is respected.
+ */
+:root {
+  --color-bg: #fbf8f4;
+  --color-surface: #ffffff;
+  --color-text: #2a2230;
+  --color-muted: #5e5566;
+  --color-primary: #5b3f6e;
+  --color-on-primary: #ffffff;
+  --color-border: #cfc6d6;
+  --color-selected-bg: #efe7f4;
+  --color-warning-bg: #fff4e0;
+  --color-warning-border: #a86b00;
+  --color-error: #a1262d;
+  --color-focus: #1a5fb4;
+
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-size-body: 1rem; /* 16 px at default text size (brief 10.1) */
+  --font-size-small: 1rem;
+  --font-size-h1: 1.5rem;
+  --font-size-h2: 1.2rem;
+  --line-height: 1.5;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2rem;
+
+  --radius: 0.75rem;
+  --tap-min: 2.75rem; /* 44 px (brief 10.1, WCAG 2.2 target size) */
+  --content-max: 36rem;
+}
