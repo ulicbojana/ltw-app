@@ -12,6 +12,8 @@ npm run check   # typecheck + tests
 npm test        # tests only
 ```
 
+CI (`.github/workflows/ci.yml`) runs `npm ci` and `npm run check` on every pull request and every push to `main`.
+
 ## Snapshot scoring (brief 4.2–4.4, safety flags from 8.2)
 
 `packages/engine/src/snapshot/` (package `@ltw/engine`) — a pure, deterministic function, meant to run on the server:
