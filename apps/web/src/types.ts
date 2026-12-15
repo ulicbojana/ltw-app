@@ -15,10 +15,11 @@ export type ScreenId =
   | 'medicines'
   | 'tried'
   | 'fitsLife'
-  | 'result';
+  | 'result'
+  | 'save';
 
 /** Screens shown on top of the flow; never saved, so a refresh returns to the flow. */
-export type OverlayId = 'crisis' | 'support' | 'approach' | 'privacy' | 'notMedical';
+export type OverlayId = 'crisis' | 'support' | 'approach' | 'privacy' | 'notMedical' | 'terms';
 
 /** Everything she has entered before saving (brief 9.4: stays on her phone). */
 export interface SnapshotDraft {
@@ -27,6 +28,10 @@ export interface SnapshotDraft {
   age?: number | undefined;
   consentHealth: boolean;
   consentTextVersion?: string | undefined;
+  /** Signed proof of the screen-2 consent, from the server; needed to create the account on screen 16. */
+  consentTicket?: string | undefined;
+  /** Screen 2 was shown again because the ticket expired: go straight back to screen 16 after it. */
+  resumeSave?: boolean | undefined;
   safetyItems: string[];
   /** She ticked "None of these apply to me" on screen 3. */
   safetyNone: boolean;
@@ -47,6 +52,10 @@ export interface SnapshotDraft {
   /** Server decision for screen 11 (brief 4.5). */
   askQuietPlace?: boolean | undefined;
   quietPlace?: 'yes' | 'notReally' | undefined;
+  /** Screen 16 fields. Marketing is unticked and no reminder is pre-selected (brief 9.4). */
+  saveEmail?: string | undefined;
+  saveMarketing?: boolean | undefined;
+  saveReminder?: 'morning' | 'evening' | 'none' | undefined;
 }
 
 /** Ids from POST /v1/snapshot/score. Topic scores are never sent (words only). */

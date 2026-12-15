@@ -4,7 +4,8 @@
     "consent.changeMind", "consent.howWeUse", "welcome.signIn",
     "crisis.free", "crisis.danger", "crisis.close", "crisis.otherNumbers",
     "medicines.options", "tried.items", "tried.outcomes", "fitsLife.time.options", "fitsLife.energy.options",
-    "fitsLife.quiet.options", "aboutYou.roles.options.none", "result.changeTopic", "footer"
+    "fitsLife.quiet.options", "aboutYou.roles.options.none", "result.changeTopic", "footer",
+    "result.save", "save.title", "save.termsBefore", "save.termsLink", "save.termsAnd", "save.privacyLink", "save.termsAfter", "save.reminder"
   ],
   "appName": "LTW",
   "common": {
@@ -25,8 +26,7 @@
     "title": "A small step for how you feel right now",
     "body": "Answer a few questions (about 2.5 minutes) and get one small step to try.",
     "start": "Start",
-    "signIn": "Already started? Sign in",
-    "signInLater": "Sign-in comes in a later version of this build."
+    "signIn": "Already started? Sign in"
   },
   "consent": {
     "title": "Before we start",
@@ -174,7 +174,53 @@
     "herWordsTitle": "In your words",
     "linksTitle": "How things link up",
     "changeTopic": "Change what matters first",
-    "nextNote": "[PLACEHOLDER] Your first step and saving your Snapshot come in a later version of this build."
+    "nextNote": "[PLACEHOLDER] Your first step comes in a later version of this build.",
+    "save": "Save your Snapshot"
+  },
+  "save": {
+    "title": "Save your Snapshot",
+    "emailLabel": "Your email",
+    "emailHint": "[PLACEHOLDER] You'll get a link to sign in. No password.",
+    "emailInvalid": "[PLACEHOLDER] Please enter your email address.",
+    "termsBefore": "By saving, you agree to our ",
+    "termsLink": "Terms",
+    "termsAnd": " and ",
+    "privacyLink": "Privacy notice",
+    "termsAfter": ".",
+    "marketingLabel": "[PLACEHOLDER] Send me news and offers from LTW by email.",
+    "reminderLegend": "[PLACEHOLDER] A daily reminder to check in",
+    "reminder": { "morning": "Morning", "evening": "Evening", "none": "No thanks" },
+    "reminderRequired": "[PLACEHOLDER] Please choose Morning, Evening or No thanks.",
+    "submit": "[PLACEHOLDER] Save",
+    "termsTextVersion": "terms-privacy-placeholder-0",
+    "marketingTextVersion": "marketing-placeholder-0"
+  },
+  "signIn": {
+    "title": "[PLACEHOLDER] Sign in",
+    "body": "[PLACEHOLDER] Enter your email and you'll get a link to sign in. No password.",
+    "submit": "[PLACEHOLDER] Send me a link",
+    "verifying": "[PLACEHOLDER] Signing you in…",
+    "linkInvalid": "[PLACEHOLDER] This link has expired or was already used. Ask for a new one.",
+    "accountClosed": "[PLACEHOLDER] This account is being deleted, so you can't sign in.",
+    "noAccount": "[PLACEHOLDER] There is no saved Snapshot for this email yet. You can start one here.",
+    "consentExpired": "[PLACEHOLDER] Please confirm this once more before your Snapshot is saved."
+  },
+  "checkEmail": {
+    "title": "[PLACEHOLDER] Check your email",
+    "body": "[PLACEHOLDER] A sign-in link is on its way to {email}. Open it on this phone. It works only for a short time.",
+    "resend": "[PLACEHOLDER] Send the link again",
+    "resent": "[PLACEHOLDER] A new link is on its way.",
+    "otherEmail": "[PLACEHOLDER] Use a different email"
+  },
+  "account": {
+    "title": "[OPEN] Account",
+    "placeholder": "[PLACEHOLDER] You're signed in. The account screen comes in a later version of this build.",
+    "signOut": "[PLACEHOLDER] Sign out",
+    "signOutAll": "[PLACEHOLDER] Sign out on all devices"
+  },
+  "terms": {
+    "title": "Terms",
+    "body": "[PLACEHOLDER] Terms from counsel are not in this build yet."
   },
   "support": {
     "title": "Support",

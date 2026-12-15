@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import snapshotRules from '../../../content/snapshot-rules.json';
 import entryRules from '../../../content/safety-entry.json';
+import consentVersions from '../../../content/consent-versions.json';
 import { t, tList } from '../src/copy.js';
 import { FALLBACK_NUMBERS, countryFromTimeZone } from '../src/crisis.js';
 import { STATEMENTS, TOPICS } from '../src/rules.js';
@@ -43,6 +44,14 @@ describe('copy covers every id', () => {
 
   it('throws on a missing key instead of showing invented text', () => {
     expect(() => t('nope.missing')).toThrow(/Missing copy/);
+  });
+});
+
+describe('consent text versions (brief 9.4)', () => {
+  it('the versions the screens send are the ones the server accepts', () => {
+    expect(consentVersions.accepted.health_data).toContain(t('consent.textVersion'));
+    expect(consentVersions.accepted.terms).toContain(t('save.termsTextVersion'));
+    expect(consentVersions.accepted.marketing).toContain(t('save.marketingTextVersion'));
   });
 });
 

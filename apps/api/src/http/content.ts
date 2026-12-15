@@ -9,6 +9,8 @@ import {
   type SnapshotRules,
   type SnapshotSafetyRules,
 } from '@ltw/engine';
+import { z } from 'zod';
+import type { ConsentVersions } from '../auth/service.js';
 
 /** Content the API needs, parsed and validated once at startup. */
 export interface ApiContent {
@@ -16,6 +18,20 @@ export interface ApiContent {
   snapshotSafetyRules: SnapshotSafetyRules;
   /** Screens 2-3 exit rules (brief 8.1), [PROVISIONAL]. */
   entryRules: EntryRules;
+  /** Consent text versions the server accepts (brief 9.4). */
+  consentVersions: ConsentVersions;
+}
+
+const versionList = z.array(z.string().min(1).max(64)).min(1);
+const consentVersionsSchema = z.object({
+  version: z.string().min(1),
+  accepted: z.strictObject({ health_data: versionList, terms: versionList, marketing: versionList }),
+});
+
+export function parseConsentVersions(raw: unknown): ConsentVersions {
+  const parsed = consentVersionsSchema.safeParse(raw);
+  if (!parsed.success) throw new Error(`consent-versions.json is invalid: ${parsed.error.message}`);
+  return { version: parsed.data.version, accepted: parsed.data.accepted };
 }
 
 /** Repo-level `content/` folder (rules are data, not code: CLAUDE.md rule 3). */
@@ -31,5 +47,6 @@ export function loadContent(dir: string = defaultContentDir): ApiContent {
   const snapshotRules = parseSnapshotRules(read('snapshot-rules.json'));
   const snapshotSafetyRules = parseSnapshotSafetyRules(read('safety-snapshot.json'), snapshotRules);
   const entryRules = parseEntryRules(read('safety-entry.json'));
-  return { snapshotRules, snapshotSafetyRules, entryRules };
+  const consentVersions = parseConsentVersions(read('consent-versions.json'));
+  return { snapshotRules, snapshotSafetyRules, entryRules, consentVersions };
 }

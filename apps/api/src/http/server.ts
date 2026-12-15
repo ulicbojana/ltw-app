@@ -1,5 +1,8 @@
 import Fastify, { LogController, type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
+import cookie from '@fastify/cookie';
+import type { AuthDeps } from '../auth/service.js';
+import { registerAuthRoutes } from './auth.js';
 import { loadContent, type ApiContent } from './content.js';
 import { HttpError } from './errors.js';
 import { registerSnapshotRoutes } from './snapshot.js';
@@ -12,6 +15,11 @@ export interface ServerOptions {
   rateLimitPerMinute?: number;
   /** Set when running behind a proxy so the per-IP limit sees the real client IP. */
   trustProxy?: FastifyServerOptions['trustProxy'];
+  /**
+   * Identity database, keys, mailer and settings for accounts and sign-in. Without it the
+   * account routes are not registered (the Snapshot routes need no database).
+   */
+  auth?: Omit<AuthDeps, 'consentVersions'>;
 }
 
 /** Largest request body accepted. A full Snapshot is well under 2 KB. */
@@ -44,6 +52,8 @@ export async function buildServer(opts: ServerOptions = {}): Promise<FastifyInst
     timeWindow: 60_000,
   });
 
+  await app.register(cookie);
+
   app.setErrorHandler((err, request, reply) => {
     if (err instanceof HttpError) {
       return reply.status(err.statusCode).send({ error: err.code, message: err.message, ...err.details });
@@ -64,6 +74,7 @@ export async function buildServer(opts: ServerOptions = {}): Promise<FastifyInst
 
   app.get('/health', async () => ({ ok: true }));
   registerSnapshotRoutes(app, content);
+  if (opts.auth) registerAuthRoutes(app, { ...opts.auth, consentVersions: content.consentVersions }, content.entryRules);
 
   return app;
 }

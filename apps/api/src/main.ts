@@ -1,11 +1,44 @@
 import { buildServer } from './http/server.js';
+import { authKeysFromEnv } from './auth/keys.js';
+import { consoleMailer } from './auth/mailer.js';
+import { defaultAuthSettings, type AuthSettings } from './auth/service.js';
+import { createKysely, createPool } from './db/pg.js';
+import type { IdentityDatabase } from './db/identity/schema.js';
 
-const port = Number(process.env.PORT ?? 3000);
-const host = process.env.HOST ?? '0.0.0.0';
-const rateLimitPerMinute = process.env.RATE_LIMIT_PER_MINUTE ? Number(process.env.RATE_LIMIT_PER_MINUTE) : undefined;
+const env = process.env;
+const production = env.NODE_ENV === 'production';
+const port = Number(env.PORT ?? 3000);
+const host = env.HOST ?? '0.0.0.0';
+const rateLimitPerMinute = env.RATE_LIMIT_PER_MINUTE ? Number(env.RATE_LIMIT_PER_MINUTE) : undefined;
 
+/**
+ * Accounts and sign-in need the identity database. Without IDENTITY_DATABASE_URL (local work on
+ * the Snapshot screens only) the API starts without those routes; in production it must be set.
+ */
+function authFromEnv() {
+  const url = env.IDENTITY_DATABASE_URL;
+  if (!url) {
+    if (production) throw new Error('IDENTITY_DATABASE_URL is required in production');
+    console.warn('[ltw] IDENTITY_DATABASE_URL is not set: account and sign-in routes are off. Run npm run db:up and copy .env.example to .env.');
+    return undefined;
+  }
+  // The email provider is not chosen yet (plan 8). Until it is, production cannot start.
+  if (production) throw new Error('No email provider is configured; the console mailer is for local development only');
+  const { keys, usedDevKeys } = authKeysFromEnv(env);
+  if (usedDevKeys) console.warn('[ltw] Using local development keys for sign-in (AUTH_* not set). Never use these outside your own computer.');
+  const settings: AuthSettings = {
+    ...defaultAuthSettings,
+    appOrigin: env.APP_ORIGIN ?? defaultAuthSettings.appOrigin,
+    // Browsers drop Secure cookies on plain http, which is what local development uses.
+    secureCookies: (env.APP_ORIGIN ?? defaultAuthSettings.appOrigin).startsWith('https://'),
+  };
+  return { db: createKysely<IdentityDatabase>(createPool(url)), keys, mailer: consoleMailer(), settings };
+}
+
+const auth = authFromEnv();
 const app = await buildServer({
-  trustProxy: process.env.TRUST_PROXY === 'true',
+  trustProxy: env.TRUST_PROXY === 'true',
   ...(rateLimitPerMinute !== undefined ? { rateLimitPerMinute } : {}),
+  ...(auth ? { auth } : {}),
 });
 await app.listen({ port, host });

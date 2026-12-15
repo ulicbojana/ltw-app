@@ -6,7 +6,9 @@ import { ApiError, type Api } from '../src/api.js';
 import { setAnalyticsSender } from '../src/analytics.js';
 import { t } from '../src/copy.js';
 import { DRAFT_KEY } from '../src/storage.js';
-import type { ScoreResponse } from '../src/types.js';
+import { emptyDraft } from '../src/flow.js';
+import { PENDING_SAVE_KEY, SAVED_SNAPSHOT_KEY, SIGNED_IN_KEY } from '../src/session.js';
+import type { ScoreResponse, SnapshotDraft } from '../src/types.js';
 
 const score: ScoreResponse = {
   stored: false,
@@ -43,6 +45,28 @@ function fakeApi(over: Partial<Api> = {}): Api & { calls: string[] } {
       calls.push('score');
       return score;
     }),
+    consentTicket: vi.fn(async (b: Parameters<Api['consentTicket']>[0]) => {
+      calls.push('consentTicket');
+      const exit = b.age < 38 ? 'age' : null;
+      return { stored: false as const, exit, consentTicket: exit ? null : `ticket-${calls.length}` };
+    }),
+    emailLink: vi.fn(async () => {
+      calls.push('emailLink');
+    }),
+    verifyLink: vi.fn(async () => {
+      calls.push('verifyLink');
+      return { status: 'created' as const, accessToken: 'access-1', accessExpiresAt: new Date().toISOString() };
+    }),
+    refresh: vi.fn(async () => {
+      calls.push('refresh');
+      return { accessToken: 'access-2', accessExpiresAt: new Date().toISOString() };
+    }),
+    signOut: vi.fn(async () => {
+      calls.push('signOut');
+    }),
+    signOutAll: vi.fn(async () => {
+      calls.push('signOutAll');
+    }),
     ...over,
   };
 }
@@ -78,6 +102,7 @@ async function throughConsentAndSafetyCheck(storage: Storage) {
 let events: unknown[];
 beforeEach(() => {
   localStorage.clear();
+  history.replaceState(null, '', '/');
   events = [];
   setAnalyticsSender((e) => events.push(e));
 });
@@ -206,5 +231,164 @@ describe('Snapshot journey', () => {
     cont();
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(t('common.offline')));
     expect(heading()).toBe(t('snapshot.topics.mood'));
+  });
+});
+
+describe('screen 16 and sign-in (brief 9.4)', () => {
+  const TOKEN = 'tok_0123456789abcdefABCDEF';
+  const fill = (label: string, value: string) => fireEvent.input(screen.getByLabelText(label), { target: { value } });
+
+  /** A finished Snapshot on the phone, on the result screen. */
+  function finishedDraft(over: Partial<SnapshotDraft> = {}): SnapshotDraft {
+    return {
+      ...emptyDraft(),
+      screen: 'result',
+      history: ['welcome', 'consent', 'safetyCheck', 'topic'],
+      age: 47,
+      consentHealth: true,
+      consentTicket: 'ticket-from-screen-2',
+      safetyNone: true,
+      chosenTopic: 'mood',
+      answers: { m1: 'often' },
+      roles: ['none'],
+      ...over,
+    };
+  }
+
+  it('the result leads to screen 16; nothing is pre-selected and the email and reminder are required', async () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(finishedDraft()));
+    const api = fakeApi();
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect(screen.getByText(t('snapshot.patterns.stretched_thin.name'))).toBeTruthy());
+    click(t('result.save'));
+    expect(heading()).toBe(t('save.title'));
+
+    const radios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name=reminder]'));
+    expect(radios).toHaveLength(3);
+    expect(radios.some((r) => r.checked)).toBe(false);
+    expect((screen.getByLabelText(t('save.marketingLabel')) as HTMLInputElement).checked).toBe(false);
+    expect(document.body.textContent).toContain(t('save.termsBefore').trim());
+
+    click(t('save.submit'));
+    expect(screen.getByRole('alert').textContent).toBe(t('save.emailInvalid'));
+    fill(t('save.emailLabel'), ' maria@example.com ');
+    click(t('save.submit'));
+    expect(screen.getByRole('alert').textContent).toBe(t('save.reminderRequired'));
+    tick(t('save.reminder.none'));
+    click(t('save.submit'));
+
+    await waitFor(() => expect(heading()).toBe(t('checkEmail.title')));
+    expect(document.body.textContent).toContain('maria@example.com');
+    expect(api.emailLink).toHaveBeenCalledWith({ email: 'maria@example.com' });
+    const pending = JSON.parse(localStorage.getItem(PENDING_SAVE_KEY)!);
+    expect(pending).toMatchObject({
+      email: 'maria@example.com',
+      consentTicket: 'ticket-from-screen-2',
+      termsTextVersion: t('save.termsTextVersion'),
+      marketing: { given: false, textVersion: t('save.marketingTextVersion') },
+      reminder: 'none',
+    });
+    expect(typeof pending.timeZone).toBe('string');
+    // No answer goes with the account request.
+    expect(JSON.stringify(pending)).not.toContain('often');
+  });
+
+  it('opening the link creates the account, takes the token out of the address, and signs her in', async () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(finishedDraft({ screen: 'save' })));
+    localStorage.setItem(PENDING_SAVE_KEY, JSON.stringify({ email: 'maria@example.com', consentTicket: 'tk' }));
+    history.replaceState(null, '', `/#signin=${TOKEN}`);
+    const api = fakeApi();
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect(heading()).toBe(t('account.title')));
+    expect(location.hash).toBe('');
+    expect(api.verifyLink).toHaveBeenCalledWith({ token: TOKEN, registration: { email: 'maria@example.com', consentTicket: 'tk' } });
+    expect(localStorage.getItem(PENDING_SAVE_KEY)).toBeNull();
+    expect(localStorage.getItem(SIGNED_IN_KEY)).toBe('1');
+    // Answers stay on the phone until the upload is decided (Q2, DM-1); the draft is closed.
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(JSON.parse(localStorage.getItem(SAVED_SNAPSHOT_KEY)!).answers).toEqual({ m1: 'often' });
+  });
+
+  it('"Already started? Sign in" sends a link; an unknown address starts at screen 2', async () => {
+    const api = fakeApi({
+      verifyLink: vi.fn(async () => ({ status: 'no_account' as const })),
+    });
+    render(<App api={api} storage={localStorage} />);
+    click(t('welcome.signIn'));
+    expect(heading()).toBe(t('signIn.title'));
+    fill(t('save.emailLabel'), 'new@example.com');
+    click(t('signIn.submit'));
+    await waitFor(() => expect(heading()).toBe(t('checkEmail.title')));
+    expect(api.emailLink).toHaveBeenCalledWith({ email: 'new@example.com' });
+    cleanup();
+
+    history.replaceState(null, '', `/#signin=${TOKEN}`);
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect(heading()).toBe(t('consent.title')));
+    expect(api.verifyLink).toHaveBeenCalledWith({ token: TOKEN });
+    expect(screen.getByRole('alert').textContent).toBe(t('signIn.noAccount'));
+  });
+
+  it('an expired screen-2 consent shows screen 2 again, then goes straight back to screen 16', async () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(finishedDraft({ screen: 'save', saveEmail: 'maria@example.com', saveReminder: 'morning' })));
+    localStorage.setItem(PENDING_SAVE_KEY, JSON.stringify({ email: 'maria@example.com', consentTicket: 'old' }));
+    history.replaceState(null, '', `/#signin=${TOKEN}`);
+    const api = fakeApi({
+      verifyLink: vi.fn(async () => {
+        throw new ApiError('server', 'status 409', 'consent_required', 409);
+      }),
+    });
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect(heading()).toBe(t('consent.title')));
+    expect(screen.getByRole('alert').textContent).toBe(t('signIn.consentExpired'));
+    expect((screen.getByLabelText(t('consent.healthLabel')) as HTMLInputElement).checked).toBe(false);
+    tick(t('consent.healthLabel'));
+    cont();
+    await waitFor(() => expect(heading()).toBe(t('save.title')));
+    click(t('save.submit'));
+    await waitFor(() => expect(heading()).toBe(t('checkEmail.title')));
+    expect(JSON.parse(localStorage.getItem(PENDING_SAVE_KEY)!).consentTicket).toMatch(/^ticket-/);
+  });
+
+  it('a used or expired link goes to sign-in with a message', async () => {
+    history.replaceState(null, '', `/#signin=${TOKEN}`);
+    const api = fakeApi({
+      verifyLink: vi.fn(async () => {
+        throw new ApiError('server', 'status 400', 'invalid_link', 400);
+      }),
+    });
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect(heading()).toBe(t('signIn.title')));
+    expect(screen.getByRole('alert').textContent).toBe(t('signIn.linkInvalid'));
+  });
+
+  it('restores the session on start and signs out', async () => {
+    localStorage.setItem(SIGNED_IN_KEY, '1');
+    const api = fakeApi();
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect(heading()).toBe(t('account.title')));
+    expect(api.refresh).toHaveBeenCalled();
+    click(t('account.signOutAll'));
+    await waitFor(() => expect(heading()).toBe(t('welcome.title')));
+    expect(api.signOutAll).toHaveBeenCalledWith('access-2');
+    expect(localStorage.getItem(SIGNED_IN_KEY)).toBeNull();
+  });
+
+  it('makes no auth call for a visitor who never signed in', () => {
+    const api = fakeApi();
+    render(<App api={api} storage={localStorage} />);
+    expect(heading()).toBe(t('welcome.title'));
+    expect(api.calls).toEqual([]);
+  });
+
+  it('an exit also clears a pending save', async () => {
+    localStorage.setItem(PENDING_SAVE_KEY, JSON.stringify({ email: 'x@example.com' }));
+    render(<App api={fakeApi()} storage={localStorage} />);
+    click(t('welcome.start'));
+    fill(t('consent.ageLabel'), '30');
+    tick(t('consent.healthLabel'));
+    cont();
+    await waitFor(() => expect(heading()).toBe(t('exit.age.title')));
+    expect(localStorage.length).toBe(0);
   });
 });

@@ -19,7 +19,7 @@ describe('screen order (brief 4.1)', () => {
     expect(screenSequence(draft({ chosenTopic: 'focus' }))).toEqual([
       'welcome', 'consent', 'safetyCheck', 'topic',
       'statements:focus', 'statements:sleep', 'statements:mood', 'statements:body',
-      'aboutYou', 'medicines', 'tried', 'fitsLife', 'result',
+      'aboutYou', 'medicines', 'tried', 'fitsLife', 'result', 'save',
     ]);
   });
 

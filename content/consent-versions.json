@@ -1,0 +1,12 @@
+{
+  "version": "consent-versions-0.1.0",
+  "date": "2026-12-15",
+  "status": "PLACEHOLDER",
+  "note": "Text versions the server accepts for each consent (brief 9.4: store when it was given and which text version). Each list holds the current version and, during a change, the previous one. The versions must match resources/en/app.json (consent.textVersion, save.termsTextVersion, save.marketingTextVersion); a test checks this. Real versions come with the texts from counsel and Screen Copy v5.1 + Corrections v7.",
+  "source": "LTW Developer Brief v1 (unified), section 9.4",
+  "accepted": {
+    "health_data": ["consent-health-placeholder-0"],
+    "terms": ["terms-privacy-placeholder-0"],
+    "marketing": ["marketing-placeholder-0"]
+  }
+}
