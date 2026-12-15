@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, httpApi, type Api, type Registration } from './api.js';
+import { browserPush, type PushClient } from './push.js';
 import { track } from './analytics.js';
 import { t } from './copy.js';
 import { canContinue, emptyDraft, goBack, goForward, looksLikeEmail, topicOfScreen } from './flow.js';
@@ -20,6 +21,7 @@ import * as S from './screens/snapshot.js';
 import { Crisis, Exit, Support } from './screens/safety.js';
 import { Result } from './screens/result.js';
 import { AccountHome, CheckEmail, Save, SignIn } from './screens/account.js';
+import { PushAsk, pushState, ReminderSettings } from './screens/reminders.js';
 
 /** Sign-in views drawn instead of the Snapshot flow. */
 type AuthView =
@@ -27,18 +29,22 @@ type AuthView =
   | { view: 'signIn'; email: string }
   | { view: 'checkEmail'; email: string; from: 'save' | 'signIn' }
   | { view: 'verifying' }
-  | { view: 'account'; accessToken: string };
+  | { view: 'account' }
+  /** Right after the account is created, when she chose Morning or Evening (brief 6.3). */
+  | { view: 'pushAsk' }
+  | { view: 'reminders' };
 
 export interface AppProps {
   api?: Api;
   storage?: Storage;
+  push?: PushClient;
 }
 
 function errorText(err: unknown): string {
   return err instanceof ApiError && err.kind === 'offline' ? t('common.offline') : t('common.serverError');
 }
 
-export function App({ api = httpApi(), storage = localStorage }: AppProps) {
+export function App({ api = httpApi(), storage = localStorage, push = browserPush() }: AppProps) {
   const [draft, setDraft] = useState<SnapshotDraft>(() => loadDraft(storage));
   const [overlay, setOverlay] = useState<OverlayId | null>(null);
   const [exitType, setExitType] = useState<string | null>(null);
@@ -49,6 +55,10 @@ export function App({ api = httpApi(), storage = localStorage }: AppProps) {
     signInTokenFromHash(location.hash) || isMarkedSignedIn(storage) ? { view: 'verifying' } : { view: 'none' },
   );
   const [notice, setNotice] = useState<string | null>(null);
+  /** Short-lived access token: memory only, never storage. */
+  const accessToken = useRef<string | null>(null);
+  /** This browser has a push subscription (settings shows it). */
+  const [pushHere, setPushHere] = useState(false);
 
   // Keep progress on the phone once she has started (brief 4.1). Never after an exit.
   useEffect(() => {
@@ -137,14 +147,69 @@ export function App({ api = httpApi(), storage = localStorage }: AppProps) {
     return sendLink(registration.email, 'save');
   };
 
-  const signedIn = (accessToken: string) => {
+  const signedIn = (token: string, view: AuthView = { view: 'account' }) => {
+    accessToken.current = token;
     markSignedIn(storage, true);
-    setAuth({ view: 'account', accessToken });
+    setAuth(view);
   };
 
   const signedOut = () => {
+    accessToken.current = null;
     markSignedIn(storage, false);
     setAuth({ view: 'none' });
+  };
+
+  /** Runs a signed-in call; when the access token has expired, refreshes once and retries. */
+  const authed = async <T,>(fn: (token: string) => Promise<T>): Promise<T> => {
+    try {
+      return await fn(accessToken.current ?? '');
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 401)) throw err;
+      const s = await api.refresh();
+      accessToken.current = s.accessToken;
+      return fn(s.accessToken);
+    }
+  };
+
+  // ---- Reminders and push (brief 6.3, 9.5) ----
+
+  /** Asks the browser (her tap started this), subscribes, and tells the server. false = no push. */
+  const turnOnPush = async (): Promise<boolean> => {
+    const { publicKey } = await api.pushKey();
+    if (!publicKey) return false;
+    const sub = await push.subscribe(publicKey);
+    if (sub === 'denied') return false;
+    await authed((token) => api.pushSubscribe(token, sub));
+    setPushHere(true);
+    return true;
+  };
+
+  /** Where she goes after the account is created: the push question only if it makes sense here. */
+  const afterCreated = (reminder: Registration['reminder'] | undefined): AuthView => {
+    if (!reminder || reminder === 'none' || !push.supported()) return { view: 'account' };
+    const permission = push.permission();
+    if (permission === 'default') return { view: 'pushAsk' };
+    // Already allowed for this site: subscribe without asking again.
+    if (permission === 'granted') void turnOnPush().catch(() => undefined);
+    return { view: 'account' };
+  };
+
+  /** Signing out on this phone stops its notifications too (shared phones). Best effort. */
+  const forgetPushHere = async () => {
+    if (!push.supported()) return;
+    try {
+      const endpoint = await push.unsubscribe();
+      if (endpoint) await authed((token) => api.pushUnsubscribe(token, { endpoint }));
+    } catch {
+      // The server drops a dead subscription the first time a push to it fails.
+    }
+    setPushHere(false);
+  };
+
+  const openReminders = () => {
+    setError(null);
+    setAuth({ view: 'reminders' });
+    if (push.supported()) void push.current().then((s) => setPushHere(s !== null), () => setPushHere(false));
   };
 
   /** Opens a sign-in link (#signin=…): on start, or when the link opens in a tab that is already on the app. */
@@ -167,6 +232,7 @@ export function App({ api = httpApi(), storage = localStorage }: AppProps) {
         // The stored draft is always the latest one (saved on every change).
         keepSavedSnapshot(storage, loadDraft(storage));
         setDraft(emptyDraft());
+        return signedIn(r.accessToken, afterCreated(registration?.reminder));
       }
       signedIn(r.accessToken);
     } catch (err) {
@@ -318,16 +384,48 @@ export function App({ api = httpApi(), storage = localStorage }: AppProps) {
     );
   }
 
+  if (auth.view === 'pushAsk') {
+    const done = () => {
+      setError(null);
+      setAuth({ view: 'account' });
+    };
+    return (
+      <Layout title={t('push.title')} screenKey="pushAsk" onOverlay={openOverlay}>
+        <PushAsk busy={busy} onTurnOn={() => withServer(async () => (await turnOnPush(), done()))} onNotNow={done} />
+        <ErrorNote message={error} />
+      </Layout>
+    );
+  }
+
+  if (auth.view === 'reminders') {
+    return (
+      <Layout
+        title={t('reminders.title')}
+        screenKey="reminders"
+        onBack={() => setAuth({ view: 'account' })}
+        onOverlay={openOverlay}
+      >
+        <ReminderSettings
+          load={() => authed((token) => api.getReminder(token))}
+          save={(u) => authed((token) => api.putReminder(token, u))}
+          push={pushState(push.supported(), push.permission(), pushHere)}
+          onTurnOnPush={async () => void (await turnOnPush())}
+          errorText={errorText}
+        />
+      </Layout>
+    );
+  }
+
   if (auth.view === 'account') {
-    const { accessToken } = auth;
     const out = (all: boolean) =>
       withServer(async () => {
-        await (all ? api.signOutAll(accessToken) : api.signOut());
+        await forgetPushHere();
+        await (all ? authed((token) => api.signOutAll(token)) : api.signOut());
         signedOut();
       });
     return (
       <Layout title={t('account.title')} screenKey="account" onOverlay={openOverlay}>
-        <AccountHome onSignOut={() => out(false)} onSignOutAll={() => out(true)} />
+        <AccountHome onReminders={openReminders} onSignOut={() => out(false)} onSignOutAll={() => out(true)} />
         <ErrorNote message={error} />
       </Layout>
     );

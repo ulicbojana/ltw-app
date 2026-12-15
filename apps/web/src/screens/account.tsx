@@ -93,10 +93,15 @@ export function CheckEmail(props: { email: string; notice: string | null; onRese
 }
 
 /** Stand-in until screen 18 is built. */
-export function AccountHome(props: { onSignOut: () => void; onSignOutAll: () => void }) {
+export function AccountHome(props: { onReminders: () => void; onSignOut: () => void; onSignOutAll: () => void }) {
   return (
     <>
       <p>{t('account.placeholder')}</p>
+      <p>
+        <button type="button" class="link-button" onClick={props.onReminders}>
+          {t('account.reminders')}
+        </button>
+      </p>
       <p>
         <button type="button" class="link-button" onClick={props.onSignOut}>
           {t('account.signOut')}

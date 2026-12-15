@@ -43,3 +43,46 @@ self.addEventListener('fetch', (event) => {
   // request did not have; the files are content-hashed, so the cached copy is right.
   event.respondWith(caches.match(request, { ignoreVary: true }).then((hit) => hit || fetch(request)));
 });
+
+/* Reminders (brief 6.3). The server sends generic copy from resources only, never her topic,
+ * step or anything from her diary (plan 6.4), because it shows on the lock screen. The link
+ * must be on this site; anything else opens the start page. */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (e) {
+    data = {};
+  }
+  if (typeof data.title !== 'string' || data.title === '') return;
+  const url = typeof data.url === 'string' ? data.url : '/';
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: typeof data.body === 'string' ? data.body : '',
+      icon: '/icons/icon-192.png',
+      tag: 'ltw-reminder',
+      data: { url: url },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  let target = '/';
+  try {
+    const u = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin);
+    if (u.origin === self.location.origin) target = u.pathname + u.search + u.hash;
+  } catch (e) {
+    target = '/';
+  }
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (new URL(c.url).origin === self.location.origin && 'focus' in c) {
+          return c.navigate(target).then((w) => (w || c).focus());
+        }
+      }
+      return self.clients.openWindow(target);
+    }),
+  );
+});
