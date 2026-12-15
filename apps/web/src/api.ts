@@ -123,6 +123,72 @@ export interface PushSubscriptionBody {
   keys: { p256dh: string; auth: string };
 }
 
+// ---- Daily check-in (brief 6.1, 8.3, 8.4) ----
+
+export type TopicName = 'sleep' | 'mood' | 'focus' | 'body';
+
+/** Today's questions, as ids (labels come from resources/en/checkin.json). */
+export interface CheckinForm {
+  localDate: string;
+  dayNumber: number;
+  topic: TopicName;
+  cardId: string;
+  triedWhen: 'yesterday' | 'last_night';
+  dayRating: string[];
+  tried: string[];
+  barrierWhenTried: string;
+  barriers: string[];
+  topicOptions: string[];
+  wakings: { options: string[]; reasonsFromValue: number } | null;
+  reasons: string[];
+  cardQuestion: { timing: 'next' | 'day3' | 'week'; options: string[] } | null;
+  otherTopics: TopicName[];
+  otherTopicOptions: Partial<Record<TopicName, string[]>>;
+  extras: string[];
+}
+
+export type UnusualReport = 'bleeding' | 'lump' | 'weight_loss' | 'something_else';
+
+export interface CheckinAnswers {
+  dayRating?: string;
+  tried?: string;
+  barrier?: string | null;
+  topicAnswer?: string;
+  wakings?: string | null;
+  reasons?: string[];
+  cardAnswer?: string | null;
+  otherTopics?: { topic: TopicName; answer: string }[];
+  unusualBleeding?: boolean;
+  unusualReport?: UnusualReport | null;
+}
+
+export interface CheckinToday {
+  form: CheckinForm;
+  saved: CheckinAnswers | null;
+}
+
+export interface CheckinSaveBody {
+  clientId: string;
+  timeZone: string;
+  fromReminder?: boolean;
+  answers: CheckinAnswers;
+}
+
+/** Screen 20. Safety first (CLAUDE.md rule 5): safety, then pattern, then offer. */
+export interface AfterCheckin {
+  safety: { askSafetyQuestion: boolean; warnings: string[] };
+  pattern: { topic: TopicName; reason: string; n: number; m: number; unit: 'nights' | 'days' } | null;
+  offer: boolean;
+}
+
+export interface CheckinSaved {
+  stored: true;
+  localDate: string;
+  dayNumber: number;
+  edited: boolean;
+  after: AfterCheckin;
+}
+
 export interface Api {
   entry(body: { age?: number; safetyItems?: string[] }): Promise<EntryResponse>;
   checks(body: { chosenTopic: TopicId; answers: SnapshotDraft['answers'] }): Promise<ChecksResponse>;
@@ -140,6 +206,12 @@ export interface Api {
   putReminder(accessToken: string, body: ReminderUpdate): Promise<ReminderSettings>;
   pushSubscribe(accessToken: string, body: PushSubscriptionBody): Promise<void>;
   pushUnsubscribe(accessToken: string, body: { endpoint: string }): Promise<void>;
+  checkinToday(accessToken: string, timeZone: string): Promise<CheckinToday>;
+  saveCheckin(accessToken: string, localDate: string, body: CheckinSaveBody): Promise<CheckinSaved>;
+  safetyQuestion(accessToken: string, localDate: string, answer: 'yes' | 'no' | 'prefer_not_to_say'): Promise<{ crisis: boolean }>;
+  warnings(accessToken: string): Promise<{ warnings: string[] }>;
+  closeWarning(accessToken: string, warning: string): Promise<void>;
+  unusual(accessToken: string, body: { report: UnusualReport; timeZone: string; fromCheckin: boolean }): Promise<void>;
 }
 
 export function httpApi(fetchImpl?: typeof fetch): Api {
@@ -158,5 +230,13 @@ export function httpApi(fetchImpl?: typeof fetch): Api {
     putReminder: (accessToken, body) => request('PUT', '/v1/me/reminder', body, fetchImpl, { bearer: accessToken }),
     pushSubscribe: (accessToken, body) => post('/v1/push/subscription', body, fetchImpl, { bearer: accessToken }),
     pushUnsubscribe: (accessToken, body) => post('/v1/push/unsubscribe', body, fetchImpl, { bearer: accessToken }),
+    checkinToday: (accessToken, timeZone) =>
+      request('GET', `/v1/checkin/today?timeZone=${encodeURIComponent(timeZone)}`, undefined, fetchImpl, { bearer: accessToken }),
+    saveCheckin: (accessToken, localDate, body) => request('PUT', `/v1/checkin/${localDate}`, body, fetchImpl, { bearer: accessToken }),
+    safetyQuestion: (accessToken, localDate, answer) =>
+      post(`/v1/checkin/${localDate}/safety-question`, { answer }, fetchImpl, { bearer: accessToken }),
+    warnings: (accessToken) => request('GET', '/v1/warnings', undefined, fetchImpl, { bearer: accessToken }),
+    closeWarning: (accessToken, warning) => post(`/v1/warnings/${encodeURIComponent(warning)}/close`, undefined, fetchImpl, { bearer: accessToken }),
+    unusual: (accessToken, body) => post('/v1/unusual', body, fetchImpl, { bearer: accessToken }),
   };
 }

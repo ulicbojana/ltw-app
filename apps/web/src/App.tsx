@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ApiError, httpApi, type Api, type Registration } from './api.js';
+import {
+  ApiError,
+  httpApi,
+  type AfterCheckin,
+  type Api,
+  type CheckinAnswers,
+  type CheckinForm,
+  type CheckinSaveBody,
+  type Registration,
+  type UnusualReport,
+} from './api.js';
+import { cachedFormFor, cacheForm, loadOutbox, newClientId, phoneLocalDate, queueCheckin, removeQueued } from './outbox.js';
+import { AfterCheckinScreen, answersToSend, checkinComplete, CheckinScreen, UnusualScreen } from './screens/checkin.js';
 import { browserPush, type PushClient } from './push.js';
 import { track } from './analytics.js';
 import { t } from './copy.js';
@@ -32,13 +44,22 @@ type AuthView =
   | { view: 'account' }
   /** Right after the account is created, when she chose Morning or Evening (brief 6.3). */
   | { view: 'pushAsk' }
-  | { view: 'reminders' };
+  | { view: 'reminders' }
+  /** Screen 19. `offline`: built from the form cached on this phone. */
+  | { view: 'checkin'; form: CheckinForm; answers: CheckinAnswers; editing: boolean; clientId: string; offline: boolean }
+  /** Screen 20. `after` null = saved on the phone only, sent later. */
+  | { view: 'afterCheckin'; after: AfterCheckin | null; localDate: string; safetyPending: boolean }
+  /** Screen 21; `back` is the check-in to return to (answers kept). */
+  | { view: 'unusual'; initial?: UnusualReport; back: Extract<AuthView, { view: 'checkin' }> | null };
 
 export interface AppProps {
   api?: Api;
   storage?: Storage;
   push?: PushClient;
 }
+
+/** A message for her that is not an error (for example "your check-in starts once…"). */
+class CheckinNotice extends Error {}
 
 function errorText(err: unknown): string {
   return err instanceof ApiError && err.kind === 'offline' ? t('common.offline') : t('common.serverError');
@@ -59,6 +80,8 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
   const accessToken = useRef<string | null>(null);
   /** This browser has a push subscription (settings shows it). */
   const [pushHere, setPushHere] = useState(false);
+  /** Warnings open in the account (brief 8.3). */
+  const [warnings, setWarnings] = useState<string[]>([]);
 
   // Keep progress on the phone once she has started (brief 4.1). Never after an exit.
   useEffect(() => {
@@ -113,7 +136,7 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
     try {
       await fn();
     } catch (err) {
-      setError(errorText(err));
+      setError(err instanceof CheckinNotice ? err.message : errorText(err));
     } finally {
       setBusy(false);
     }
@@ -151,6 +174,7 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
     accessToken.current = token;
     markSignedIn(storage, true);
     setAuth(view);
+    void flushOutbox();
   };
 
   const signedOut = () => {
@@ -169,6 +193,116 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       accessToken.current = s.accessToken;
       return fn(s.accessToken);
     }
+  };
+
+  // ---- Daily check-in (brief 6.1, 8.3, 8.4) ----
+
+  const loadWarnings = () =>
+    authed((token) => api.warnings(token)).then(
+      (r) => setWarnings(r.warnings),
+      () => undefined,
+    );
+
+  /** Screen 20 after a save; safety first (CLAUDE.md rule 5). */
+  const showAfter = (after: AfterCheckin, localDate: string) => {
+    for (const w of after.safety.warnings) track({ name: 'amber_shown', type: w });
+    if (after.safety.askSafetyQuestion) track({ name: 'safety_route', screen: '6a_checkin' });
+    setAuth({ view: 'afterCheckin', after, localDate, safetyPending: after.safety.askSafetyQuestion });
+  };
+
+  /**
+   * Sends check-ins waiting on this phone. A resend edits the same day on the server.
+   * If one brings a safety message (made offline, plan Q3), it is shown now.
+   */
+  const flushOutbox = async () => {
+    const box = loadOutbox(storage);
+    for (const [localDate, body] of Object.entries(box)) {
+      try {
+        const r = await authed((token) => api.saveCheckin(token, localDate, body));
+        removeQueued(storage, localDate, body.clientId);
+        track({ name: 'checkin_completed', day: r.dayNumber, fromReminder: body.fromReminder === true });
+        if (r.after.safety.askSafetyQuestion || r.after.safety.warnings.length > 0) showAfter(r.after, localDate);
+      } catch (err) {
+        if (err instanceof ApiError && (err.kind === 'offline' || err.status === 401 || (err.status ?? 0) >= 500)) return;
+        // Refused for good (for example a day before day 1): nothing to retry.
+        removeQueued(storage, localDate, body.clientId);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const onOnline = () => {
+      if (accessToken.current) void flushOutbox();
+    };
+    addEventListener('online', onOnline);
+    return () => removeEventListener('online', onOnline);
+  }, []);
+
+  const openCheckin = () =>
+    withServer(async () => {
+      const tz = phoneTimeZone();
+      try {
+        const r = await authed((token) => api.checkinToday(token, tz));
+        cacheForm(storage, r.form);
+        const queued = loadOutbox(storage)[r.form.localDate];
+        setAuth({
+          view: 'checkin',
+          form: r.form,
+          answers: queued?.answers ?? r.saved ?? {},
+          editing: Boolean(queued || r.saved),
+          clientId: queued?.clientId ?? newClientId(),
+          offline: false,
+        });
+      } catch (err) {
+        if (err instanceof ApiError && err.code === 'no_step') throw new CheckinNotice(t('checkin.noStep'));
+        if (!(err instanceof ApiError && err.kind === 'offline')) throw err;
+        // Offline: the check-in still works from the last form (brief 6.1, 10.1).
+        const today = phoneLocalDate();
+        const form = cachedFormFor(storage, today);
+        if (!form) throw err;
+        const queued = loadOutbox(storage)[today];
+        setAuth({ view: 'checkin', form, answers: queued?.answers ?? {}, editing: Boolean(queued), clientId: queued?.clientId ?? newClientId(), offline: true });
+      }
+    });
+
+  const saveTodayCheckin = (v: Extract<AuthView, { view: 'checkin' }>) => {
+    if (!checkinComplete(v.form, v.answers)) return setError(t('checkin.required'));
+    const body: CheckinSaveBody = { clientId: v.clientId, timeZone: phoneTimeZone(), answers: answersToSend(v.form, v.answers) };
+    // Saved on the phone first, so nothing is lost if the connection drops halfway.
+    queueCheckin(storage, v.form.localDate, body);
+    return withServer(async () => {
+      try {
+        const r = await authed((token) => api.saveCheckin(token, v.form.localDate, body));
+        removeQueued(storage, v.form.localDate, body.clientId);
+        track({ name: 'checkin_completed', day: r.dayNumber, fromReminder: false });
+        showAfter(r.after, v.form.localDate);
+      } catch (err) {
+        if (err instanceof ApiError && err.kind === 'offline') {
+          setAuth({ view: 'afterCheckin', after: null, localDate: v.form.localDate, safetyPending: false });
+          return;
+        }
+        if (err instanceof ApiError && err.status === 400) removeQueued(storage, v.form.localDate, body.clientId);
+        throw err;
+      }
+    });
+  };
+
+  const answerSafetyAgain = (v: Extract<AuthView, { view: 'afterCheckin' }>, answer: 'yes' | 'no' | 'prefer_not_to_say') =>
+    withServer(async () => {
+      const r = await authed((token) => api.safetyQuestion(token, v.localDate, answer));
+      if (r.crisis) {
+        // Crisis screen first (brief 8.3). Nothing else from this check-in follows it (README question 29).
+        track({ name: 'safety_route', screen: 'crisis' });
+        setAuth({ view: 'account' });
+        openOverlay('crisis');
+        return;
+      }
+      setAuth({ ...v, safetyPending: false });
+    });
+
+  const reportUnusual = (report: UnusualReport, fromCheckin: boolean) => {
+    track({ name: 'safety_route', screen: '21' });
+    void authed((token) => api.unusual(token, { report, timeZone: phoneTimeZone(), fromCheckin })).catch(() => undefined);
   };
 
   // ---- Reminders and push (brief 6.3, 9.5) ----
@@ -253,6 +387,11 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       setError(message);
     }
   };
+
+  // Open warnings, each time the account screen shows.
+  useEffect(() => {
+    if (auth.view === 'account' && accessToken.current) void loadWarnings();
+  }, [auth.view]);
 
   useEffect(() => {
     const onHash = () => {
@@ -416,6 +555,80 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
     );
   }
 
+  if (auth.view === 'checkin') {
+    const v = auth;
+    return (
+      <Layout
+        title={t('checkin.title')}
+        screenKey="checkin"
+        onBack={() => {
+          setError(null);
+          setAuth({ view: 'account' });
+        }}
+        onOverlay={openOverlay}
+      >
+        <CheckinScreen
+          form={v.form}
+          answers={v.answers}
+          editing={v.editing}
+          busy={busy}
+          error={error}
+          onChange={(answers) => {
+            setError(null);
+            setAuth({ ...v, answers });
+          }}
+          onSave={() => saveTodayCheckin(v)}
+          onUnusual={(bleeding) => {
+            setError(null);
+            setAuth({ view: 'unusual', back: v, ...(bleeding ? { initial: 'bleeding' as const } : {}) });
+            if (bleeding) reportUnusual('bleeding', true);
+          }}
+        />
+      </Layout>
+    );
+  }
+
+  if (auth.view === 'afterCheckin') {
+    const v = auth;
+    const done = () => {
+      setError(null);
+      setAuth({ view: 'account' });
+    };
+    return (
+      <Layout title={v.after ? t('checkin.after.title') : t('checkin.queued.title')} screenKey="afterCheckin" onOverlay={openOverlay}>
+        <AfterCheckinScreen
+          after={v.after}
+          safetyPending={v.safetyPending}
+          onSafetyAnswer={(a) => answerSafetyAgain(v, a)}
+          busy={busy}
+          error={error}
+          onDone={done}
+        />
+      </Layout>
+    );
+  }
+
+  if (auth.view === 'unusual') {
+    const v = auth;
+    const back = () => {
+      setError(null);
+      setAuth(v.back ?? { view: 'account' });
+    };
+    return (
+      <Layout title={t('checkin.unusual.title')} screenKey="unusual" onBack={back} onOverlay={openOverlay}>
+        <UnusualScreen
+          initial={v.initial}
+          fromCheckin={v.back !== null}
+          onReport={(report) => {
+            if (v.initial !== report || report !== 'bleeding') reportUnusual(report, v.back !== null);
+            if (v.back) setAuth({ ...v, back: { ...v.back, answers: { ...v.back.answers, unusualReport: report } } });
+          }}
+          onDone={back}
+        />
+      </Layout>
+    );
+  }
+
   if (auth.view === 'account') {
     const out = (all: boolean) =>
       withServer(async () => {
@@ -425,7 +638,22 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       });
     return (
       <Layout title={t('account.title')} screenKey="account" onOverlay={openOverlay}>
-        <AccountHome onReminders={openReminders} onSignOut={() => out(false)} onSignOutAll={() => out(true)} />
+        <AccountHome
+          onReminders={openReminders}
+          onSignOut={() => out(false)}
+          onSignOutAll={() => out(true)}
+          onCheckin={openCheckin}
+          onUnusual={() => {
+            setError(null);
+            setAuth({ view: 'unusual', back: null });
+          }}
+          warnings={warnings}
+          onCloseWarning={(w) => {
+            setWarnings((list) => list.filter((x) => x !== w));
+            void authed((token) => api.closeWarning(token, w)).catch(() => undefined);
+          }}
+          busy={busy}
+        />
         <ErrorNote message={error} />
       </Layout>
     );

@@ -1,0 +1,37 @@
+{
+  "version": "reason-matrix-0.1.0",
+  "date": "2026-12-15",
+  "note": "Reason -> card matrix, word for word from the brief (data, not code: CLAUDE.md rule 3). Order of cards = place in scoring (+5, +4, +3, +2). Reason ids are developer ids; their labels live in resources/en/checkin.json and must come from Screen Copy. countsAsReason=false marks 'Not sure': it never enters a pattern and never counts as a reason (CLAUDE.md rule 13). The step engine (brief 5.3) will read the cards; the check-in reads the reason lists.",
+  "source": "LTW Developer Brief v1 (unified), section 5.6",
+  "topics": {
+    "sleep": [
+      { "id": "felt_hot", "cards": ["C08", "N7", "C06"] },
+      { "id": "mind_busy", "cards": ["C03", "C02", "N17", "C04"] },
+      { "id": "bad_dream", "cards": ["N8", "N9", "C04"] },
+      { "id": "needed_toilet", "cards": ["N10", "N11", "N12"] },
+      { "id": "aches_discomfort", "cards": ["C17", "C07", "N6"] },
+      { "id": "someone_something_else", "cards": ["N13", "C12", "C04"] },
+      { "id": "not_sure", "cards": ["C05", "C04", "C01"], "countsAsReason": false }
+    ],
+    "mood": [
+      { "id": "work", "cards": ["N14", "C14", "N1"] },
+      { "id": "home_family", "cards": ["C12", "C19", "N4"] },
+      { "id": "being_tired", "cards": ["C05", "N3"] },
+      { "id": "my_body", "cards": ["N16", "N4", "N7"] },
+      { "id": "nothing_clear", "cards": ["N1", "N2", "N16", "N3"] }
+    ],
+    "focus": [
+      { "id": "tired", "cards": ["C05", "C18"] },
+      { "id": "too_much_at_once", "cards": ["N14", "C11", "N5"] },
+      { "id": "interruptions", "cards": ["N5", "C12", "C11"] },
+      { "id": "worry", "cards": ["N17", "N2", "C02"] },
+      { "id": "not_sure", "cards": ["N5", "C18"], "countsAsReason": false }
+    ],
+    "body": [
+      { "id": "waves_of_heat", "cards": ["N7", "C08"] },
+      { "id": "aches", "cards": ["C17", "N6", "C18"] },
+      { "id": "heavy_tired", "cards": ["C18", "N6", "C05"] },
+      { "id": "leaks_needing_to_go", "cards": ["N11", "N12", "N10"] }
+    ]
+  }
+}

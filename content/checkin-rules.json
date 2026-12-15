@@ -1,0 +1,35 @@
+{
+  "version": "checkin-rules-0.1.0",
+  "date": "2026-12-15",
+  "note": "Daily check-in rules (brief 6.1, 6.2, 6.4). Data, not code (CLAUDE.md rule 3). Option ids are developer ids; every label lives in resources/en/checkin.json. The position of an option in its list is its stored value (day rating 0-4, topic answer 0-3, wakings 0-3), as the brief numbers them. Items marked OPEN are not decided in the brief: see README, check-in open questions.",
+  "source": "LTW Developer Brief v1 (unified), sections 6.1, 6.2, 6.4",
+  "dayRating": ["very_low", "low", "ok", "good", "very_good"],
+  "tried": ["yes", "partly", "no"],
+  "barrierWhenTried": "no",
+  "barriers": ["time", "energy", "space_or_privacy", "forgot", "didnt_feel_right"],
+  "topicQuestion": {
+    "sleep": ["awful", "poor", "ok", "good"],
+    "mood": ["low", "up_and_down", "steady", "good"],
+    "focus": ["hard", "patchy", "ok", "good"],
+    "body": ["hard", "uncomfortable", "ok", "good"]
+  },
+  "wakings": {
+    "topic": "sleep",
+    "options": ["no", "once", "a_few_times", "many_times"],
+    "reasonsFromValue": 1
+  },
+  "anythingElseExtras": ["unusual_bleeding"],
+  "triedLastNightCards": {
+    "status": "OPEN",
+    "note": "Brief 6.1: 'last night' for evening and night cards. The card JSON has no field that says a card is an evening or night card (README check-in question 21). Until it is decided, list card ids here.",
+    "cardIds": []
+  },
+  "cardQuestion": {
+    "offsetDays": { "next": 1, "day3": 2 },
+    "maxDelayDays": 2,
+    "defaultOptions": ["easier", "same", "harder"],
+    "didntHappenOption": "didnt_happen"
+  },
+  "pattern": { "minCount": 3, "windowDays": 7 },
+  "membershipMessage": { "maxPerWindow": 2, "windowDays": 7 }
+}

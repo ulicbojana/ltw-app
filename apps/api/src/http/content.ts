@@ -1,11 +1,19 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  parseCardCatalog,
+  parseCheckinRules,
+  parseCheckinSafetyRules,
+  parseReasonMatrix,
   parseEntryRules,
   parseSnapshotRules,
   parseSnapshotSafetyRules,
+  type CardMeta,
+  type CheckinRules,
+  type CheckinSafetyRules,
   type EntryRules,
+  type ReasonMatrix,
   type SnapshotRules,
   type SnapshotSafetyRules,
 } from '@ltw/engine';
@@ -20,6 +28,17 @@ export interface ApiContent {
   entryRules: EntryRules;
   /** Consent text versions the server accepts (brief 9.4). */
   consentVersions: ConsentVersions;
+  /** Daily check-in (brief 6.1, 6.2, 6.4). */
+  checkinRules: CheckinRules;
+  /** Safety routes while she uses the app (brief 8.3), [PROVISIONAL]. */
+  checkinSafetyRules: CheckinSafetyRules;
+  /** Reason -> card matrix (brief 5.6). */
+  reasonMatrix: ReasonMatrix;
+  /**
+   * Card catalog (brief 5.1, card JSON). `content/cards.json` is not in the repo yet: the card
+   * JSON has not been delivered. Without it the check-in still works, without the card question.
+   */
+  cards: CardMeta[];
 }
 
 const versionList = z.array(z.string().min(1).max(64)).min(1);
@@ -48,5 +67,19 @@ export function loadContent(dir: string = defaultContentDir): ApiContent {
   const snapshotSafetyRules = parseSnapshotSafetyRules(read('safety-snapshot.json'), snapshotRules);
   const entryRules = parseEntryRules(read('safety-entry.json'));
   const consentVersions = parseConsentVersions(read('consent-versions.json'));
-  return { snapshotRules, snapshotSafetyRules, entryRules, consentVersions };
+  const checkinRules = parseCheckinRules(read('checkin-rules.json'));
+  const reasonMatrix = parseReasonMatrix(read('reason-matrix.json'));
+  const checkinSafetyRules = parseCheckinSafetyRules(read('safety-checkin.json'), checkinRules, reasonMatrix);
+  const cards = existsSync(join(dir, 'cards.json')) ? parseCardCatalog(read('cards.json')) : [];
+  return { snapshotRules, snapshotSafetyRules, entryRules, consentVersions, checkinRules, checkinSafetyRules, reasonMatrix, cards };
+}
+
+/**
+ * Stand-in cards for local development only (infra/dev/cards.fixture.json): the four fallback
+ * cards named in brief 5.4, with made-up timings. Never used in production or in content.
+ */
+export const devCardsFixture = fileURLToPath(new URL('../../../../infra/dev/cards.fixture.json', import.meta.url));
+
+export function loadDevCards(file: string = devCardsFixture): CardMeta[] {
+  return parseCardCatalog(JSON.parse(readFileSync(file, 'utf8')));
 }

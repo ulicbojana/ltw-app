@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit -p .",
     "db:migrate": "tsx --env-file-if-exists=../../.env src/db/cli.ts",
     "start": "tsx --env-file-if-exists=../../.env src/main.ts",
-    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts"
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "dev:seed-step": "tsx --env-file-if-exists=../../.env src/dev/seed-step.ts"
   },
   "exports": {
     ".": "./src/index.ts"

@@ -11,7 +11,26 @@ export interface ExitShownEvent {
   type: string;
 }
 
-export type AnalyticsEvent = ExitShownEvent;
+/** Check-in saved (brief 11.1). "tried or not" is left out until Q4 decides what counts as answer content. */
+export interface CheckinCompletedEvent {
+  name: 'checkin_completed';
+  day: number;
+  fromReminder: boolean;
+}
+
+/** A warning was shown (brief 11.1). */
+export interface AmberShownEvent {
+  name: 'amber_shown';
+  type: string;
+}
+
+/** A safety screen opened (brief 11.1): 6a, crisis screen, Support, screen 21. */
+export interface SafetyRouteEvent {
+  name: 'safety_route';
+  screen: string;
+}
+
+export type AnalyticsEvent = ExitShownEvent | CheckinCompletedEvent | AmberShownEvent | SafetyRouteEvent;
 
 type Sender = (event: AnalyticsEvent) => void;
 
