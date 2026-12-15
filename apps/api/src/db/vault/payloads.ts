@@ -35,7 +35,10 @@ export interface SnapshotPayload {
 }
 
 /** decision_log.details_enc (brief 5, CLAUDE.md rule 6). Display in the console: [QUESTION Q5]. */
-export interface DecisionDetailsPayload {
+export type DecisionDetailsPayload = StepDecisionDetails | RuleDecisionDetails;
+
+/** A step decision (kinds first_step, new_step, review_step). */
+export interface StepDecisionDetails {
   /** sha256 of the canonical engine input, so a replay can prove "same inputs". */
   inputsDigest: string;
   candidates: { cardId: string; points: Record<string, number>; total: number }[];
@@ -43,6 +46,21 @@ export interface DecisionDetailsPayload {
   tieBreak: string[];
   reasonKey: string | null;
   version: 'lighter' | 'standard' | 'next' | null;
+}
+
+/**
+ * A rule decision after a check-in (kinds safety, pattern, offer): what was counted, which
+ * rules fired and with which content versions, so any message can be explained (CLAUDE.md rule 6).
+ */
+export interface RuleDecisionDetails {
+  /** sha256 of the canonical rule input. */
+  inputsDigest: string;
+  source: 'checkin';
+  checkinDate: string;
+  /** What the rules counted (engine AfterCheckinResult.log). */
+  counted: Record<string, unknown>;
+  /** What she was shown. */
+  outcome: { askSafetyQuestion: boolean; warningsShown: string[]; pattern: { reason: string; n: number; m: number } | null; offer: boolean };
 }
 
 /** step.payload_enc. */

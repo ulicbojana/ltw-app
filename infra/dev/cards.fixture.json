@@ -1,0 +1,9 @@
+{
+  "_note": "DEVELOPMENT FIXTURE, NOT CARD DATA. Lets the check-in be tried locally before the card JSON (brief source 4) is in content/cards.json. Ids and topics are the fallback cards from brief 5.4; checkWhen values are made up for testing. The API reads this file only when NODE_ENV is not production and content/cards.json is missing.",
+  "cards": [
+    { "id": "C06", "themes": ["sleep"], "checkWhen": "next", "opts": null, "na": false },
+    { "id": "N1", "themes": ["mood"], "checkWhen": "next", "opts": null, "na": true },
+    { "id": "N5", "themes": ["focus"], "checkWhen": "day3", "opts": null, "na": false },
+    { "id": "C17", "themes": ["body"], "checkWhen": "next", "opts": null, "na": false }
+  ]
+}

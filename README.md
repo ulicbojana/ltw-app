@@ -100,7 +100,7 @@ npm run preview -w @ltw/web    # serve the build (with the service worker)
 - Crisis numbers: `content/crisis-numbers.json` **[PROVISIONAL]** is the built-in fallback list. Only the emergency numbers from brief 8.2 (911 / 999) are in it; helplines are empty until the safety reviewer sends them.
 - Copy: `resources/en/app.json` is a **placeholder**. Strings listed in `_fromBrief` are quoted from the brief; the rest (marked `[PLACEHOLDER]` where it is safety text or has invented ids) must be replaced from Screen Copy.
 - Design tokens in `src/styles/tokens.css` (placeholder values until Iva's design). rem units, tap targets ≥ 44 px, body text 16 px.
-- CI builds the PWA and fails if the JS is over 190 KB gzipped (brief limit 200 KB). Today: about 16 KB.
+- CI builds the PWA and fails if the JS is over 190 KB gzipped (brief limit 200 KB). Today: about 25 KB.
 
 ### Open questions from the PWA screens (not decided here; raise in the shared channel)
 
@@ -145,6 +145,50 @@ After the account is created on screen 16 (not screens 17 or 18: in the brief th
 17. **Copy for the push question and settings.** Not in the brief; all strings are `[PLACEHOLDER]` in `resources/en/app.json` (`push.*`, `reminders.*`). **Open** (Screen Copy).
 18. **Exact time and the slot.** Settings let her set any time, also 21:00 with "Morning" chosen. The brief does not say whether the exact time must fall inside the slot. **Open** (Ivana). Default times for Morning and Evening are still question 12; the scheduler needs them.
 
+## Daily check-in (screens 19, 20, 21; brief 6.1, 6.2, 6.4, 8.3, 8.4)
+
+| What | Where |
+|---|---|
+| Rules (questions, option ids, card-question timing, pattern and offer cap) | `content/checkin-rules.json` |
+| Reason -> card matrix (brief 5.6, also for the step engine later) | `content/reason-matrix.json` |
+| Safety thresholds while she uses the app **[PROVISIONAL]** | `content/safety-checkin.json` (changes need the safety reviewer and Ivana) |
+| Engine (pure): form, answer check, card question, safety, patterns | `packages/engine/src/checkin/` |
+| API and storage (vault, sealed answers) | `apps/api/src/checkin/service.ts`, `apps/api/src/http/checkin.ts` |
+| PWA screens and offline outbox | `apps/web/src/screens/checkin.tsx`, `apps/web/src/outbox.ts` |
+| Copy | `resources/en/checkin.json` (**placeholder**: strings in `_fromBrief` are quoted from the brief) |
+
+| Route | What it does |
+| --- | --- |
+| `GET /v1/checkin/today?timeZone=…` | Today's questions (ids) and, if she already checked in today, her answers to edit. `409 no_step` until she has a saved Snapshot and a step. |
+| `PUT /v1/checkin/{localDate}` | Saves or edits (one per local date, CLAUDE.md rule 12). Returns safety first, then pattern and offer. |
+| `POST /v1/checkin/{localDate}/safety-question` | Her answer to 6a asked again (brief 8.3); `yes` → crisis screen. |
+| `GET /v1/warnings`, `POST /v1/warnings/{id}/close` | Warnings stay in the account until she closes them (8.3). |
+| `POST /v1/unusual` | Screen 21 (8.4). Stores a `safety_event` only. |
+
+- **No real step yet.** Day 1 comes from the vault `snapshot` row and the topic and card from her active `step`. Nothing writes those yet: storing the Snapshot with the account waits on Q2 and DM-1, and the step engine (brief 5) is not built. To try the check-in locally: sign up through screen 16, then `npm run dev:seed-step -w @ltw/api -- --email you@example.com --topic sleep` (local only; refuses in production).
+- **No card JSON yet.** `content/cards.json` (brief source 4) has not been delivered. Without it there is no card question. Outside production the API uses `infra/dev/cards.fixture.json` (the four fallback cards from brief 5.4, with made-up timings).
+- Answers are sealed in the vault with her data key; only date, day number, topic, step and ids are in clear. Every warning, 6a question and screen-21 report is a `safety_event`. Every rule message (safety, pattern, offer) writes a `decision_log` row with what was counted and the content versions.
+- Membership offer after a pattern: free users only, at most 2 in any 7 days (counts every `offer_event`). The offer screen (17) is not built, so screen 20 shows only the offer line.
+- Offline: the check-in opens from the last form kept on the phone, is saved in `ltw.checkinOutbox.v1`, and is sent on the `online` event or the next app start. A resend edits the same day (acceptance 12.1 #6). Background Sync in the service worker is not used yet.
+- Vault connection: `VAULT_DATABASE_URL` in `.env` (and `VAULT_LOCAL_MASTER_KEY`, or the fixed development key). Production does not start with a vault until the key service is chosen (plan 7).
+- Not built yet: new step for a member after a pattern (needs the step engine), "other topic 3+ times" (weekly review), the review-based warnings, the reminder sender and the 36-hour reminder link.
+
+### Open questions from the check-in (not decided here; raise in the shared channel)
+
+19. **"Did you get to try [step] yesterday?" on the day the step starts.** On day 1 (or the day a new step starts) she has not had the step yet. The brief lists the question as always required. Now it is always asked. **Open** (Ivana).
+20. **Card question after a missed day.** Brief 6.2 says both "day3 = the second check-in after that day" and (12.3) that the day-3 question must arrive on day 3. Now: the target is the step's start date + 1 (next) or + 2 (day3), asked at the first check-in on or after it, at most 2 days late. **Open** (Ivana).
+21. **Which cards are "evening and night cards"** ("last night" in question 2). The card JSON has no such field. `triedLastNightCards.cardIds` in `content/checkin-rules.json` is empty. **Open** (Ivana).
+22. **Is "What got in the way?" required after No?** Not marked; now optional. **Open** (Ivana).
+23. **"Very low 3 days in a row": check-ins or calendar days?** A missed day either breaks the streak or not. Now the last 3 check-ins (the more cautious reading), as the setting `streakCounts`. **Open** (safety reviewer).
+24. **6a again every time the streak holds, or once a week like the warning?** Now 6a is asked in every check-in where the streak holds (once per day); the warning text repeats at most weekly. Setting `safetyQuestionEveryTime`. **Open** (safety reviewer).
+25. **Pattern details.** "[n] of your last [m] nights": m is now the number of her check-ins in the 7 days. Two reasons at once: higher count first, then matrix order. The pattern shows only on a check-in that reports that reason that day (otherwise it would show, with an offer, every day for a week). **Open** (Ivana).
+26. **"Nothing clear" (Mood)** counts as a reason now; only "Not sure" is excluded in the brief. **Open** (Ivana).
+27. **Late offline check-ins and editing past days.** Now any date from day 1 to today is accepted (a check-in made offline can arrive days later). The brief only says the same day edits. **Open** (Ivana).
+28. **Safety route for a check-in made offline** is plan Q3; now the server's answer is shown when it syncs.
+29. **After "Yes" on 6a in the check-in** the crisis screen opens and nothing else from that check-in follows (pattern, offer). **Open** (safety reviewer, Ivana).
+30. **Card JSON and Recommendation Library v7 are not in the repo** (brief sources 3 and 4). Needed for card titles, `checkWhen`, `opts`, `na`, and for the step engine. **Open** (Ivana).
+31. **Copy:** every check-in string not quoted from the brief is `[PLACEHOLDER]` (including the warning for "Very low" 3 days, screen 21 title and the card question wording). **Open** (Screen Copy).
+
 ## Data model (plan section 4)
 
 `apps/api/src/db/` (package `@ltw/api`) — two separate PostgreSQL databases, identity and vault, linked only by the pseudonymous `pid`. Plain SQL migrations, Kysely types, per-user envelope encryption for the vault. Details, what the database enforces, and what still waits on open questions: `docs/data-model.md`.
@@ -179,7 +223,7 @@ npm run dev -w @ltw/api     # API on http://localhost:3000
 - `.env` is read by `db:migrate`, `start` and `dev` in `apps/api`. Variables already set in your shell win over `.env`.
 - The passwords in `docker-compose.yml`, the init script and `.env.example` are for this local container only.
 - The init script runs only on the first start with an empty volume. If you change it, run `npm run db:reset`.
-- The API routes do not use the database yet: before screen 16 nothing is stored (brief 9.4, open question Q2). The database is ready for the account and check-in routes.
+- Before screen 16 nothing is stored (brief 9.4, open question Q2). The account routes use the identity database and the check-in routes use the vault.
 
 CI also runs a separate job that starts this same `docker-compose.yml` and applies the migrations to real PostgreSQL, so a migration that only works in PGlite is caught.
 

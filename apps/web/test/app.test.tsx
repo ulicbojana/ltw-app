@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.js';
-import { ApiError, type Api } from '../src/api.js';
+import { ApiError, type Api, type CheckinForm } from '../src/api.js';
+import { FORM_KEY, OUTBOX_KEY } from '../src/outbox.js';
 import { setAnalyticsSender } from '../src/analytics.js';
 import { t } from '../src/copy.js';
 import { DRAFT_KEY } from '../src/storage.js';
@@ -35,6 +36,25 @@ function fakePush(start: PushPermission = 'default', answer: 'granted' | 'denied
   };
   return push;
 }
+
+const sleepForm: CheckinForm = {
+  localDate: '2027-02-02',
+  dayNumber: 2,
+  topic: 'sleep',
+  cardId: 'C06',
+  triedWhen: 'yesterday',
+  dayRating: ['very_low', 'low', 'ok', 'good', 'very_good'],
+  tried: ['yes', 'partly', 'no'],
+  barrierWhenTried: 'no',
+  barriers: ['time', 'energy', 'space_or_privacy', 'forgot', 'didnt_feel_right'],
+  topicOptions: ['awful', 'poor', 'ok', 'good'],
+  wakings: { options: ['no', 'once', 'a_few_times', 'many_times'], reasonsFromValue: 1 },
+  reasons: ['felt_hot', 'mind_busy', 'bad_dream', 'needed_toilet', 'aches_discomfort', 'someone_something_else', 'not_sure'],
+  cardQuestion: { timing: 'next', options: ['easier', 'same', 'harder'] },
+  otherTopics: ['mood', 'focus', 'body'],
+  otherTopicOptions: { mood: ['low', 'up_and_down', 'steady', 'good'], focus: ['hard', 'patchy', 'ok', 'good'], body: ['hard', 'uncomfortable', 'ok', 'good'] },
+  extras: ['unusual_bleeding'],
+};
 
 const score: ScoreResponse = {
   stored: false,
@@ -110,6 +130,28 @@ function fakeApi(over: Partial<Api> = {}): Api & { calls: string[] } {
     }),
     pushUnsubscribe: vi.fn(async () => {
       calls.push('pushUnsubscribe');
+    }),
+    checkinToday: vi.fn(async () => {
+      calls.push('checkinToday');
+      return { form: sleepForm, saved: null };
+    }),
+    saveCheckin: vi.fn(async (_t: string, localDate: string) => {
+      calls.push('saveCheckin');
+      return { stored: true as const, localDate, dayNumber: 2, edited: false, after: { safety: { askSafetyQuestion: false, warnings: [] }, pattern: null, offer: false } };
+    }),
+    safetyQuestion: vi.fn(async (_t: string, _d: string, answer: string) => {
+      calls.push('safetyQuestion');
+      return { crisis: answer === 'yes' };
+    }),
+    warnings: vi.fn(async () => {
+      calls.push('warnings');
+      return { warnings: [] };
+    }),
+    closeWarning: vi.fn(async () => {
+      calls.push('closeWarning');
+    }),
+    unusual: vi.fn(async () => {
+      calls.push('unusual');
     }),
     ...over,
   };
@@ -578,5 +620,149 @@ describe('reminders and push permission after saving (brief 6.3, 9.5)', () => {
     for (const key of ['push.title', 'push.body', 'push.turnOn', 'push.notNow', 'reminders.pushUnsupported', 'reminders.pushBlocked']) {
       expect(t(key)).not.toBe('');
     }
+  });
+});
+
+describe('daily check-in (screens 19-21; brief 6.1, 8.3, 8.4)', () => {
+  async function signedInAccount(api: Api) {
+    localStorage.setItem(SIGNED_IN_KEY, '1');
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect(heading()).toBe(t('account.title')));
+  }
+
+  function fillSleep() {
+    tick(t('checkin.dayRating.options.low'));
+    tick(t('checkin.tried.options.yes'));
+    tick(t('checkin.topicQuestion.sleep.options.poor'));
+    tick(t('checkin.wakings.options.once'));
+  }
+
+  it('asks the step by name, requires the main questions, and saves', async () => {
+    const api = fakeApi();
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.title')));
+    expect(screen.getByText(t('checkin.tried.question', { step: t('checkin.cards.C06') }))).toBeTruthy();
+    // Reasons appear only after she woke at least once.
+    expect(screen.queryByText(t('checkin.reasons.question.sleep'))).toBeNull();
+    click(t('checkin.save'));
+    expect(screen.getByRole('alert').textContent).toBe(t('checkin.required'));
+    fillSleep();
+    tick(t('checkin.reasons.options.sleep.felt_hot'));
+    click(t('checkin.save'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.after.title')));
+    const [, date, body] = (api.saveCheckin as ReturnType<typeof vi.fn>).mock.calls[0]!;
+    expect(date).toBe('2027-02-02');
+    expect(body.answers).toMatchObject({ dayRating: 'low', tried: 'yes', topicAnswer: 'poor', wakings: 'once', reasons: ['felt_hot'] });
+    expect(localStorage.getItem(OUTBOX_KEY)).toBeNull();
+    expect(localStorage.getItem(FORM_KEY)).not.toBeNull();
+    expect(events).toContainEqual({ name: 'checkin_completed', day: 2, fromReminder: false });
+  });
+
+  it('safety first: 6a again before the pattern; "Yes" opens the crisis screen', async () => {
+    const api = fakeApi({
+      saveCheckin: vi.fn(async (_t: string, localDate: string) => ({
+        stored: true as const,
+        localDate,
+        dayNumber: 4,
+        edited: false,
+        after: { safety: { askSafetyQuestion: true, warnings: ['very_low_streak'] }, pattern: { topic: 'sleep' as const, reason: 'felt_hot', n: 3, m: 3, unit: 'nights' as const }, offer: true },
+      })),
+    });
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.title')));
+    fillSleep();
+    click(t('checkin.save'));
+    await waitFor(() => expect(screen.getByText(t('checkin.warnings.very_low_streak'))).toBeTruthy());
+    expect(screen.queryByText(t('checkin.pattern.follow'))).toBeNull();
+    tick(t('safetyQuestion.options.yes'));
+    cont();
+    await waitFor(() => expect(heading()).toBe(t('crisis.title')));
+    expect(api.safetyQuestion).toHaveBeenCalledWith('access-2', '2027-02-02', 'yes');
+    expect(events).toContainEqual({ name: 'amber_shown', type: 'very_low_streak' });
+  });
+
+  it('shows the pattern and the offer after "No" on 6a', async () => {
+    const api = fakeApi({
+      saveCheckin: vi.fn(async (_t: string, localDate: string) => ({
+        stored: true as const,
+        localDate,
+        dayNumber: 4,
+        edited: false,
+        after: { safety: { askSafetyQuestion: false, warnings: [] }, pattern: { topic: 'sleep' as const, reason: 'felt_hot', n: 3, m: 4, unit: 'nights' as const }, offer: true },
+      })),
+    });
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.title')));
+    fillSleep();
+    click(t('checkin.save'));
+    await waitFor(() => expect(screen.getByText(t('checkin.pattern.follow'))).toBeTruthy());
+    expect(screen.getByText('3 of your last 4 nights, you woke up hot.')).toBeTruthy();
+    expect(screen.getByText(t('checkin.offer.line'))).toBeTruthy();
+  });
+
+  it('offline: saved on the phone, sent once when back online', async () => {
+    let online = false;
+    const api = fakeApi({
+      saveCheckin: vi.fn(async (_t: string, localDate: string) => {
+        if (!online) throw new ApiError('offline', 'network');
+        return { stored: true as const, localDate, dayNumber: 2, edited: false, after: { safety: { askSafetyQuestion: false, warnings: [] }, pattern: null, offer: false } };
+      }),
+    });
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.title')));
+    fillSleep();
+    click(t('checkin.save'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.queued.title')));
+    expect(Object.keys(JSON.parse(localStorage.getItem(OUTBOX_KEY)!))).toEqual(['2027-02-02']);
+    online = true;
+    dispatchEvent(new Event('online'));
+    await waitFor(() => expect(localStorage.getItem(OUTBOX_KEY)).toBeNull());
+    expect(api.saveCheckin).toHaveBeenCalledTimes(2);
+  });
+
+  it('a second check-in the same day opens with her answers', async () => {
+    const api = fakeApi({
+      checkinToday: vi.fn(async () => ({ form: sleepForm, saved: { dayRating: 'good', tried: 'no', barrier: 'time', topicAnswer: 'ok', wakings: 'no' } })),
+    });
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(screen.getByText(t('checkin.editing'))).toBeTruthy());
+    expect((screen.getAllByLabelText(t('checkin.dayRating.options.good'))[0] as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText(t('checkin.barrier.options.time')) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('before the step exists, explains instead of failing', async () => {
+    const api = fakeApi({ checkinToday: vi.fn(async () => Promise.reject(new ApiError('server', 'status 409', 'no_step', 409))) });
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(t('checkin.noStep')));
+  });
+
+  it('Unusual bleeding goes to screen 21 and back with answers kept', async () => {
+    const api = fakeApi();
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.title')));
+    fillSleep();
+    tick(t('checkin.anythingElse.extras.unusual_bleeding'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.unusual.title')));
+    expect(screen.getByRole('status').textContent).toContain(t('checkin.unusual.items.bleeding'));
+    expect(api.unusual).toHaveBeenCalledWith('access-2', expect.objectContaining({ report: 'bleeding', fromCheckin: true }));
+    click(t('checkin.unusual.back'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.title')));
+    expect((screen.getByLabelText(t('checkin.dayRating.options.low')) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('open warnings show in the account and can be closed', async () => {
+    const api = fakeApi({ warnings: vi.fn(async () => ({ warnings: ['bad_dreams'] })) });
+    await signedInAccount(api);
+    await waitFor(() => expect(screen.getByText(t('checkin.warnings.bad_dreams'))).toBeTruthy());
+    click(t('checkin.warnings.close'));
+    await waitFor(() => expect(screen.queryByText(t('checkin.warnings.bad_dreams'))).toBeNull());
+    expect(api.closeWarning).toHaveBeenCalledWith('access-2', 'bad_dreams');
   });
 });

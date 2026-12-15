@@ -7,6 +7,8 @@ import { loadContent, type ApiContent } from './content.js';
 import { HttpError } from './errors.js';
 import { registerSnapshotRoutes } from './snapshot.js';
 import { registerReminderRoutes, type PushSettings } from './reminders.js';
+import { registerCheckinRoutes } from './checkin.js';
+import type { CheckinDeps } from '../checkin/service.js';
 
 export interface ServerOptions {
   content?: ApiContent;
@@ -23,6 +25,11 @@ export interface ServerOptions {
   auth?: Omit<AuthDeps, 'consentVersions'>;
   /** Web Push (VAPID public key). Without it the phone is told push is off and reminders go by email. */
   push?: PushSettings;
+  /**
+   * Vault database and keyring for the check-in (brief 6). Needs `auth` too. Without it the
+   * check-in routes are not registered. Content comes from `content`.
+   */
+  vault?: Omit<CheckinDeps, 'identity' | 'content' | 'now'>;
 }
 
 /** Largest request body accepted. A full Snapshot is well under 2 KB. */
@@ -81,6 +88,14 @@ export async function buildServer(opts: ServerOptions = {}): Promise<FastifyInst
     const deps = { ...opts.auth, consentVersions: content.consentVersions };
     registerAuthRoutes(app, deps, content.entryRules);
     registerReminderRoutes(app, deps, opts.push ?? { vapidPublicKey: null });
+    if (opts.vault) {
+      registerCheckinRoutes(app, deps, {
+        ...opts.vault,
+        identity: opts.auth.db,
+        content,
+        ...(opts.auth.now ? { now: opts.auth.now } : {}),
+      });
+    }
   }
 
   return app;

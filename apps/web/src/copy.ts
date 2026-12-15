@@ -1,12 +1,13 @@
 import app from '../../../resources/en/app.json';
 import snapshot from '../../../resources/en/snapshot.json';
+import checkin from '../../../resources/en/checkin.json';
 
 /**
  * All user-facing text comes from resource files (CLAUDE.md rule 2). Code only holds keys.
  * `t('consent.title')` reads resources/en/app.json; `t('snapshot.statements.s1')` reads
- * resources/en/snapshot.json. Placeholders like {number} are filled from `vars`.
+ * resources/en/snapshot.json; `t('checkin.title')` reads resources/en/checkin.json. Placeholders like {number} are filled from `vars`.
  */
-const bundles: Record<string, unknown> = { ...app, snapshot };
+const bundles: Record<string, unknown> = { ...app, snapshot, checkin };
 
 function lookup(key: string): unknown {
   let node: unknown = bundles;

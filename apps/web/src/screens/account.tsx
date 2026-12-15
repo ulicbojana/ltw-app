@@ -4,7 +4,8 @@
  * No thanks with nothing pre-selected. Google sign-in is not built yet (needs an OAuth client).
  */
 import { t } from '../copy.js';
-import { ChoiceGroup } from '../components/ui.js';
+import { ChoiceGroup, PrimaryButton } from '../components/ui.js';
+import { WarningList } from './checkin.js';
 import type { OverlayId } from '../types.js';
 import type { ScreenProps } from './snapshot.js';
 
@@ -92,11 +93,32 @@ export function CheckEmail(props: { email: string; notice: string | null; onRese
   );
 }
 
-/** Stand-in until screen 18 is built. */
-export function AccountHome(props: { onReminders: () => void; onSignOut: () => void; onSignOutAll: () => void }) {
+/** Stand-in until screen 18 is built: check-in, open warnings, screen 21, reminders, sign-out. */
+export function AccountHome(props: {
+  onReminders: () => void;
+  onSignOut: () => void;
+  onSignOutAll: () => void;
+  onCheckin: () => void;
+  onUnusual: () => void;
+  warnings: string[];
+  onCloseWarning: (w: string) => void;
+  busy?: boolean;
+}) {
   return (
     <>
       <p>{t('account.placeholder')}</p>
+      {/* Warnings stay in the account until she closes them (brief 8.3). */}
+      <WarningList warnings={props.warnings} onClose={props.onCloseWarning} />
+      <div class="actions">
+        <PrimaryButton onClick={props.onCheckin} busy={props.busy === true}>
+          {t('checkin.open')}
+        </PrimaryButton>
+      </div>
+      <p>
+        <button type="button" class="link-button" onClick={props.onUnusual}>
+          {t('checkin.unusualLink')}
+        </button>
+      </p>
       <p>
         <button type="button" class="link-button" onClick={props.onReminders}>
           {t('account.reminders')}

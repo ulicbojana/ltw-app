@@ -242,3 +242,18 @@ button {
 .call--emergency {
   color: var(--color-error);
 }
+
+/* Check-in (brief 6.1): optional questions are visually lighter, same text size. */
+.optional {
+  border-left: 0.25rem solid var(--color-border);
+  padding-left: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.warnings {
+  margin: var(--space-3) 0;
+}
+
+.pattern {
+  margin: var(--space-4) 0;
+}
