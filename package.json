@@ -7,7 +7,11 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present",
     "check": "npm run typecheck && npm test",
-    "db:migrate": "npm run db:migrate -w @ltw/api --"
+    "db:migrate": "npm run db:migrate -w @ltw/api --",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down --volumes && docker compose up -d --wait",
+    "db:migrate:all": "npm run db:migrate -- identity && npm run db:migrate -- vault"
   },
   "author": "",
   "license": "UNLICENSED",

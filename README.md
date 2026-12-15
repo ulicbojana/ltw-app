@@ -7,7 +7,7 @@ Self-help app for perimenopause and menopause. Rules: `CLAUDE.md` and `LTW_Devel
 Node LTS, then:
 
 ```
-npm install
+npm ci          # installs exactly what package-lock.json says (use this, not npm install)
 npm run check   # typecheck + tests
 npm test        # tests only
 ```
@@ -98,8 +98,35 @@ npm run preview -w @ltw/web    # serve the build (with the service worker)
 ```
 npm run db:migrate -- identity   # IDENTITY_DATABASE_URL
 npm run db:migrate -- vault      # VAULT_DATABASE_URL
+npm run db:migrate:all           # both, identity first
 ```
 
-Tests run on PGlite (PostgreSQL in WebAssembly), so `npm test` needs no Docker or database server.
+Tests run on PGlite (PostgreSQL in WebAssembly), so `npm test` and CI's main job need no Docker or database server.
+
+### Local PostgreSQL with Docker
+
+For running the API against a real database on your computer (plan section 7: `dev` = local Docker Compose). Needs Docker Desktop running.
+
+```
+copy .env.example .env      # Windows (macOS/Linux: cp .env.example .env)
+npm run db:up               # start Postgres and wait until it is ready
+npm run db:migrate:all      # create the tables in both databases
+npm run dev -w @ltw/api     # API on http://localhost:3000
+```
+
+| Command | What it does |
+|---|---|
+| `npm run db:up` | Starts the container (`docker-compose.yml`) and waits for it. Data is kept between restarts. |
+| `npm run db:down` | Stops the container. Data is kept. |
+| `npm run db:reset` | Deletes all local data and starts empty. Run `db:migrate:all` again afterwards. |
+
+- One local server (PostgreSQL 19, the same major version PGlite runs in the tests) with two databases, `ltw_identity` and `ltw_vault`. Each has its own user, and neither user can connect to the other database (`infra/local/postgres/init/`). Production uses two managed instances instead (plan 4.1).
+- The port is bound to `127.0.0.1` only. If 5432 is already taken (for example by a Postgres installed on Windows), set `LTW_PG_PORT` in `.env` and change the port in both URLs.
+- `.env` is read by `db:migrate`, `start` and `dev` in `apps/api`. Variables already set in your shell win over `.env`.
+- The passwords in `docker-compose.yml`, the init script and `.env.example` are for this local container only.
+- The init script runs only on the first start with an empty volume. If you change it, run `npm run db:reset`.
+- The API routes do not use the database yet: before screen 16 nothing is stored (brief 9.4, open question Q2). The database is ready for the account and check-in routes.
+
+CI also runs a separate job that starts this same `docker-compose.yml` and applies the migrations to real PostgreSQL, so a migration that only works in PGlite is caught.
 
 The technical plan's open questions (Q1–Q11) are in `docs/technical-plan.md`, section 12.

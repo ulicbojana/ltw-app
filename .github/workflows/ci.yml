@@ -29,3 +29,33 @@ jobs:
         run: npm run build -w @ltw/web
       - name: Snapshot JS budget (brief 10.1, under 200 KB gzipped; fails at 190 KB)
         run: npm run size -w @ltw/web
+
+  postgres:
+    name: Migrations on real PostgreSQL (docker-compose.yml)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      IDENTITY_DATABASE_URL: postgres://ltw_identity:ltw_identity_local@127.0.0.1:5432/ltw_identity
+      VAULT_DATABASE_URL: postgres://ltw_vault:ltw_vault_local@127.0.0.1:5432/ltw_vault
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run db:up
+      - name: Apply migrations
+        run: npm run db:migrate:all
+      - name: Applying again changes nothing
+        run: |
+          out="$(npm run --silent db:migrate:all 2>&1)"
+          echo "$out"
+          echo "$out" | grep -q '^identity: up to date$'
+          echo "$out" | grep -q '^vault: up to date$'
+      - name: Each user can reach only its own database
+        run: |
+          if docker compose exec -T -e PGPASSWORD=ltw_identity_local postgres psql -h 127.0.0.1 -U ltw_identity -d ltw_vault -c 'select 1'; then exit 1; fi
+          if docker compose exec -T -e PGPASSWORD=ltw_vault_local postgres psql -h 127.0.0.1 -U ltw_vault -d ltw_identity -c 'select 1'; then exit 1; fi
+      - if: always()
+        run: docker compose down --volumes

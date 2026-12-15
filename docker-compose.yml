@@ -1,0 +1,35 @@
+# Local development only (technical plan section 7: "dev (local Docker Compose)").
+# One PostgreSQL server with two separate databases, identity and vault, each with its
+# own login role (plan 4.1, 4.2). Production uses two managed instances instead.
+#
+#   npm run db:up       start and wait until ready
+#   npm run db:down     stop (data is kept)
+#   npm run db:reset    stop, delete all local data, start fresh
+#
+# Passwords here are for this local container only. Never reuse them anywhere else.
+name: ltw
+
+services:
+  postgres:
+    # Same major version as PGlite, which the tests use (PostgreSQL 19).
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ltw_local_superuser
+      POSTGRES_DB: postgres
+    ports:
+      # Bound to this computer only. Change LTW_PG_PORT in .env if 5432 is taken.
+      - "127.0.0.1:${LTW_PG_PORT:-5432}:5432"
+    volumes:
+      - ltw-pgdata:/var/lib/postgresql
+      # Runs once, on the first start with an empty volume.
+      - ./infra/local/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ltw_vault"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  ltw-pgdata:
