@@ -7,9 +7,9 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "db:migrate": "tsx src/db/cli.ts",
-    "start": "tsx src/main.ts",
-    "dev": "tsx watch src/main.ts"
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/cli.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts",
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts"
   },
   "exports": {
     ".": "./src/index.ts"
