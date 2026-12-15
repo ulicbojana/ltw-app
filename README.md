@@ -119,6 +119,32 @@ npm run preview -w @ltw/web    # serve the build (with the service worker)
 14. **Lifetimes.** Sign-in link 15 min, consent ticket 24 h, access 15 min, session 30 days sliding. Not in the brief (only the reminder link's 36 h is). **Open** for the security review.
 15. **Sign out on a shared phone.** Signing out keeps the saved Snapshot answers on the phone until they can be uploaded (Q2, DM-1). **Open** (Ivana, counsel).
 
+## Reminders and push permission (brief 6.3, 9.5)
+
+After the account is created on screen 16 (not screens 17 or 18: in the brief those are Membership and Account).
+
+| What | Where |
+|---|---|
+| Reminder settings: Morning · Evening · No thanks, exact time, push or email | `GET` / `PUT /v1/me/reminder` (`apps/api/src/http/reminders.ts`, table `reminder`) |
+| This browser's push subscription | `POST /v1/push/subscription`, `POST /v1/push/unsubscribe` (table `push_subscription`, at most 10 per account) |
+| VAPID public key for the browser | `GET /v1/push/key` (`null` when push is not configured) |
+| Push question after saving, settings screen | `apps/web/src/screens/reminders.tsx`, `apps/web/src/push.ts` |
+| Showing a reminder and opening it | `apps/web/scripts/sw-template.js` (`push`, `notificationclick`) |
+
+- Push permission is asked only after she picked Morning or Evening, on a screen of its own, and the browser prompt opens only when she taps the button (brief 6.3: never on first load). No question for "No thanks", for a plain sign-in, on a phone without push (iPhone not on the home screen), or when notifications are blocked.
+- "Not now" or a "no" in the browser prompt: reminders go by email (brief 6.3). The channel stays her choice in settings; the scheduler will send push only when the channel is push and a subscription exists.
+- Signing out on a phone also ends that phone's subscription (shared phones).
+- A tap on a reminder opens only pages on our own site. The text is generic copy from resources, never her topic or step (plan 6.4).
+- Keys: `VAPID_PRIVATE_KEY` in `.env` (see `.env.example`). Left empty, local development uses a fixed development key; production does not start without one.
+- `npm run dev -w @ltw/web` has no service worker, so push shows as unavailable there. To try push locally: `npm run build -w @ltw/web` and `npm run preview -w @ltw/web` (Chrome, http://localhost:4173).
+- **Not built yet:** the scheduler that sends reminders, the email fallback, and the signed 36-hour check-in link. They need the check-in (screen 19) first.
+
+### Open questions from reminders (not decided here; raise in the shared channel)
+
+16. **Push question and offer 1.** Brief 9.2 puts offer 1 (screen 17) "after saving the Snapshot", and 6.3 asks for push permission after she picks a time. The order of the two is not given. Now: the push question comes first, then the account; offer 1 is not built. **Open** (Ivana).
+17. **Copy for the push question and settings.** Not in the brief; all strings are `[PLACEHOLDER]` in `resources/en/app.json` (`push.*`, `reminders.*`). **Open** (Screen Copy).
+18. **Exact time and the slot.** Settings let her set any time, also 21:00 with "Morning" chosen. The brief does not say whether the exact time must fall inside the slot. **Open** (Ivana). Default times for Morning and Evening are still question 12; the scheduler needs them.
+
 ## Data model (plan section 4)
 
 `apps/api/src/db/` (package `@ltw/api`) — two separate PostgreSQL databases, identity and vault, linked only by the pseudonymous `pid`. Plain SQL migrations, Kysely types, per-user envelope encryption for the vault. Details, what the database enforces, and what still waits on open questions: `docs/data-model.md`.

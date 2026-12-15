@@ -1,6 +1,7 @@
 import { buildServer } from './http/server.js';
 import { authKeysFromEnv } from './auth/keys.js';
 import { consoleMailer } from './auth/mailer.js';
+import { vapidFromEnv } from './reminders/vapid.js';
 import { defaultAuthSettings, type AuthSettings } from './auth/service.js';
 import { createKysely, createPool } from './db/pg.js';
 import type { IdentityDatabase } from './db/identity/schema.js';
@@ -35,10 +36,17 @@ function authFromEnv() {
   return { db: createKysely<IdentityDatabase>(createPool(url)), keys, mailer: consoleMailer(), settings };
 }
 
+/** Web Push keys (reminders, brief 6.3). Local development uses fixed development keys. */
+function pushFromEnv() {
+  const { keys, usedDevKeys } = vapidFromEnv(env, production);
+  if (usedDevKeys) console.warn('[ltw] Using local development keys for Web Push (VAPID_PRIVATE_KEY not set). Never use these outside your own computer.');
+  return { vapidPublicKey: keys.publicKey };
+}
+
 const auth = authFromEnv();
 const app = await buildServer({
   trustProxy: env.TRUST_PROXY === 'true',
   ...(rateLimitPerMinute !== undefined ? { rateLimitPerMinute } : {}),
-  ...(auth ? { auth } : {}),
+  ...(auth ? { auth, push: pushFromEnv() } : {}),
 });
 await app.listen({ port, host });

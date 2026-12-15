@@ -27,13 +27,23 @@ interface PostOptions {
 }
 
 async function post<T>(path: string, body: unknown, fetchImpl: typeof fetch = fetch, opts: PostOptions = {}): Promise<T> {
+  return request<T>('POST', path, body, fetchImpl, opts);
+}
+
+async function request<T>(
+  method: 'GET' | 'POST' | 'PUT',
+  path: string,
+  body: unknown,
+  fetchImpl: typeof fetch = fetch,
+  opts: PostOptions = {},
+): Promise<T> {
   let res: Response;
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (opts.bearer) headers.authorization = `Bearer ${opts.bearer}`;
   try {
     res = await fetchImpl(path, {
-      method: 'POST',
+      method,
       headers,
       ...(body !== undefined && { body: JSON.stringify(body) }),
       credentials: opts.withCookie ? 'same-origin' : 'omit',
@@ -93,6 +103,26 @@ export interface SessionResponse {
 
 export type VerifyResponse = ({ status: 'signed_in' | 'created' } & SessionResponse) | { status: 'no_account' };
 
+export type ReminderSlot = 'morning' | 'evening' | 'none';
+export type ReminderChannel = 'push' | 'email';
+
+/** Reminder settings (brief 6.3, 9.5). localTime is 'HH:MM' in her time zone, null until she sets one. */
+export interface ReminderSettings {
+  slot: ReminderSlot;
+  localTime: string | null;
+  channel: ReminderChannel;
+  hasPushSubscription: boolean;
+}
+
+export type ReminderUpdate = Omit<ReminderSettings, 'hasPushSubscription'>;
+
+/** PushSubscription.toJSON() in the browser. */
+export interface PushSubscriptionBody {
+  endpoint: string;
+  expirationTime?: number | null;
+  keys: { p256dh: string; auth: string };
+}
+
 export interface Api {
   entry(body: { age?: number; safetyItems?: string[] }): Promise<EntryResponse>;
   checks(body: { chosenTopic: TopicId; answers: SnapshotDraft['answers'] }): Promise<ChecksResponse>;
@@ -104,6 +134,12 @@ export interface Api {
   refresh(): Promise<SessionResponse>;
   signOut(): Promise<void>;
   signOutAll(accessToken: string): Promise<void>;
+  /** VAPID public key; null when the server has push turned off. */
+  pushKey(): Promise<{ publicKey: string | null }>;
+  getReminder(accessToken: string): Promise<ReminderSettings>;
+  putReminder(accessToken: string, body: ReminderUpdate): Promise<ReminderSettings>;
+  pushSubscribe(accessToken: string, body: PushSubscriptionBody): Promise<void>;
+  pushUnsubscribe(accessToken: string, body: { endpoint: string }): Promise<void>;
 }
 
 export function httpApi(fetchImpl?: typeof fetch): Api {
@@ -117,5 +153,10 @@ export function httpApi(fetchImpl?: typeof fetch): Api {
     refresh: () => post('/v1/auth/refresh', undefined, fetchImpl, { withCookie: true }),
     signOut: () => post('/v1/auth/sign-out', undefined, fetchImpl, { withCookie: true }),
     signOutAll: (accessToken) => post('/v1/auth/sign-out-all', undefined, fetchImpl, { withCookie: true, bearer: accessToken }),
+    pushKey: () => request('GET', '/v1/push/key', undefined, fetchImpl),
+    getReminder: (accessToken) => request('GET', '/v1/me/reminder', undefined, fetchImpl, { bearer: accessToken }),
+    putReminder: (accessToken, body) => request('PUT', '/v1/me/reminder', body, fetchImpl, { bearer: accessToken }),
+    pushSubscribe: (accessToken, body) => post('/v1/push/subscription', body, fetchImpl, { bearer: accessToken }),
+    pushUnsubscribe: (accessToken, body) => post('/v1/push/unsubscribe', body, fetchImpl, { bearer: accessToken }),
   };
 }

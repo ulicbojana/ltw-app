@@ -216,7 +216,29 @@
     "title": "[OPEN] Account",
     "placeholder": "[PLACEHOLDER] You're signed in. The account screen comes in a later version of this build.",
     "signOut": "[PLACEHOLDER] Sign out",
-    "signOutAll": "[PLACEHOLDER] Sign out on all devices"
+    "signOutAll": "[PLACEHOLDER] Sign out on all devices",
+    "reminders": "[PLACEHOLDER] Reminders"
+  },
+  "push": {
+    "title": "[PLACEHOLDER] Get your daily reminder",
+    "body": "[PLACEHOLDER] Allow notifications and your reminder arrives on this phone at the time you chose. If you don't, it comes by email.",
+    "turnOn": "[PLACEHOLDER] Allow notifications",
+    "notNow": "[PLACEHOLDER] Not now"
+  },
+  "reminders": {
+    "title": "[PLACEHOLDER] Reminders",
+    "slotLegend": "[PLACEHOLDER] Daily reminder",
+    "timeLabel": "[PLACEHOLDER] Exact time (optional)",
+    "channelLegend": "[PLACEHOLDER] How it reaches you",
+    "channel": { "push": "[PLACEHOLDER] Notification on this phone", "email": "[PLACEHOLDER] Email" },
+    "pushOn": "[PLACEHOLDER] Notifications are on for this phone.",
+    "pushOff": "[PLACEHOLDER] Notifications are off for this phone, so your reminder comes by email.",
+    "turnOn": "[PLACEHOLDER] Allow notifications on this phone",
+    "pushUnsupported": "[PLACEHOLDER] This phone or browser can't show notifications, so your reminder comes by email. On iPhone, add LTW to your home screen first.",
+    "pushBlocked": "[PLACEHOLDER] Notifications are blocked for LTW in your browser settings, so your reminder comes by email.",
+    "save": "[PLACEHOLDER] Save",
+    "saved": "[PLACEHOLDER] Saved.",
+    "loading": "[PLACEHOLDER] Loading…"
   },
   "terms": {
     "title": "Terms",

@@ -9,6 +9,32 @@ import { DRAFT_KEY } from '../src/storage.js';
 import { emptyDraft } from '../src/flow.js';
 import { PENDING_SAVE_KEY, SAVED_SNAPSHOT_KEY, SIGNED_IN_KEY } from '../src/session.js';
 import type { ScoreResponse, SnapshotDraft } from '../src/types.js';
+import type { PushClient, PushPermission } from '../src/push.js';
+
+const SUB = { endpoint: 'https://push.example/device-1', keys: { p256dh: 'p', auth: 'a' } };
+
+/** A phone that can show notifications; the browser prompt answers `answer`. */
+function fakePush(start: PushPermission = 'default', answer: 'granted' | 'denied' = 'granted') {
+  let permission: PushPermission = start;
+  let subscribed = false;
+  const push: PushClient = {
+    supported: () => true,
+    permission: () => permission,
+    subscribe: vi.fn(async () => {
+      if (permission === 'default') permission = answer;
+      if (permission !== 'granted') return 'denied' as const;
+      subscribed = true;
+      return SUB;
+    }),
+    current: vi.fn(async () => (subscribed ? SUB : null)),
+    unsubscribe: vi.fn(async () => {
+      const had = subscribed;
+      subscribed = false;
+      return had ? SUB.endpoint : null;
+    }),
+  };
+  return push;
+}
 
 const score: ScoreResponse = {
   stored: false,
@@ -66,6 +92,24 @@ function fakeApi(over: Partial<Api> = {}): Api & { calls: string[] } {
     }),
     signOutAll: vi.fn(async () => {
       calls.push('signOutAll');
+    }),
+    pushKey: vi.fn(async () => {
+      calls.push('pushKey');
+      return { publicKey: 'BPublicKey' };
+    }),
+    getReminder: vi.fn(async () => {
+      calls.push('getReminder');
+      return { slot: 'morning' as const, localTime: null, channel: 'push' as const, hasPushSubscription: false };
+    }),
+    putReminder: vi.fn(async (_token: string, body: Parameters<Api['putReminder']>[1]) => {
+      calls.push('putReminder');
+      return { ...body, localTime: body.slot === 'none' ? null : body.localTime, hasPushSubscription: false };
+    }),
+    pushSubscribe: vi.fn(async () => {
+      calls.push('pushSubscribe');
+    }),
+    pushUnsubscribe: vi.fn(async () => {
+      calls.push('pushUnsubscribe');
     }),
     ...over,
   };
@@ -390,5 +434,149 @@ describe('screen 16 and sign-in (brief 9.4)', () => {
     cont();
     await waitFor(() => expect(heading()).toBe(t('exit.age.title')));
     expect(localStorage.length).toBe(0);
+  });
+});
+
+describe('reminders and push permission after saving (brief 6.3, 9.5)', () => {
+  const TOKEN = 'tok_0123456789abcdefABCDEF';
+
+  function openLinkAfterSave(reminder: 'morning' | 'evening' | 'none') {
+    localStorage.setItem(PENDING_SAVE_KEY, JSON.stringify({ email: 'maria@example.com', consentTicket: 'tk', reminder }));
+    history.replaceState(null, '', `/#signin=${TOKEN}`);
+  }
+
+  it('asks for push only after she chose a time, and only when she taps', async () => {
+    openLinkAfterSave('evening');
+    const api = fakeApi();
+    const push = fakePush();
+    render(<App api={api} storage={localStorage} push={push} />);
+    await waitFor(() => expect(heading()).toBe(t('push.title')));
+    expect(push.subscribe).not.toHaveBeenCalled();
+    click(t('push.turnOn'));
+    await waitFor(() => expect(heading()).toBe(t('account.title')));
+    expect(push.subscribe).toHaveBeenCalledWith('BPublicKey');
+    expect(api.pushSubscribe).toHaveBeenCalledWith('access-1', SUB);
+  });
+
+  it('"Not now" goes on to the account and subscribes nothing', async () => {
+    openLinkAfterSave('morning');
+    const api = fakeApi();
+    const push = fakePush();
+    render(<App api={api} storage={localStorage} push={push} />);
+    await waitFor(() => expect(heading()).toBe(t('push.title')));
+    click(t('push.notNow'));
+    expect(heading()).toBe(t('account.title'));
+    expect(push.subscribe).not.toHaveBeenCalled();
+    expect(api.pushSubscribe).not.toHaveBeenCalled();
+  });
+
+  it('a "no" in the browser prompt goes on to the account (reminders by email)', async () => {
+    openLinkAfterSave('morning');
+    const api = fakeApi();
+    render(<App api={api} storage={localStorage} push={fakePush('default', 'denied')} />);
+    await waitFor(() => expect(heading()).toBe(t('push.title')));
+    click(t('push.turnOn'));
+    await waitFor(() => expect(heading()).toBe(t('account.title')));
+    expect(api.pushSubscribe).not.toHaveBeenCalled();
+  });
+
+  it('no question for "No thanks", for a phone without push, or when push is blocked', async () => {
+    for (const [reminder, push] of [
+      ['none', fakePush()],
+      ['morning', { ...fakePush(), supported: () => false }],
+      ['morning', fakePush('denied')],
+    ] as const) {
+      openLinkAfterSave(reminder);
+      const api = fakeApi();
+      render(<App api={api} storage={localStorage} push={push} />);
+      await waitFor(() => expect(heading()).toBe(t('account.title')));
+      expect(push.subscribe).not.toHaveBeenCalled();
+      cleanup();
+      localStorage.clear();
+    }
+  });
+
+  it('a plain sign-in (no new account) never asks', async () => {
+    history.replaceState(null, '', `/#signin=${TOKEN}`);
+    const api = fakeApi({
+      verifyLink: vi.fn(async () => ({ status: 'signed_in' as const, accessToken: 'access-1', accessExpiresAt: '' })),
+    });
+    render(<App api={api} storage={localStorage} push={fakePush()} />);
+    await waitFor(() => expect(heading()).toBe(t('account.title')));
+  });
+
+  it('settings: changes slot, exact time and channel and saves them', async () => {
+    localStorage.setItem(SIGNED_IN_KEY, '1');
+    const api = fakeApi();
+    render(<App api={api} storage={localStorage} push={fakePush()} />);
+    await waitFor(() => expect(heading()).toBe(t('account.title')));
+    click(t('account.reminders'));
+    await waitFor(() => expect(screen.getByLabelText(t('save.reminder.morning'))).toBeTruthy());
+    expect((screen.getByLabelText(t('save.reminder.morning')) as HTMLInputElement).checked).toBe(true);
+    expect(document.body.textContent).toContain(t('reminders.pushOff'));
+    tick(t('save.reminder.evening'));
+    fireEvent.input(screen.getByLabelText(t('reminders.timeLabel')), { target: { value: '20:30' } });
+    tick(t('reminders.channel.email'));
+    click(t('reminders.save'));
+    await waitFor(() => expect(screen.getByText(t('reminders.saved'))).toBeTruthy());
+    expect(api.putReminder).toHaveBeenCalledWith('access-2', { slot: 'evening', localTime: '20:30', channel: 'email' });
+
+    // "No thanks" hides the time and sends none.
+    tick(t('save.reminder.none'));
+    expect(screen.queryByLabelText(t('reminders.timeLabel'))).toBeNull();
+    click(t('reminders.save'));
+    await waitFor(() => expect(api.putReminder).toHaveBeenLastCalledWith('access-2', { slot: 'none', localTime: null, channel: 'email' }));
+  });
+
+  it('settings: turns push on from the settings screen', async () => {
+    localStorage.setItem(SIGNED_IN_KEY, '1');
+    const api = fakeApi();
+    render(<App api={api} storage={localStorage} push={fakePush()} />);
+    await waitFor(() => expect(heading()).toBe(t('account.title')));
+    click(t('account.reminders'));
+    await waitFor(() => expect(screen.getByText(t('reminders.turnOn'))).toBeTruthy());
+    click(t('reminders.turnOn'));
+    await waitFor(() => expect(document.body.textContent).toContain(t('reminders.pushOn')));
+    expect(api.pushSubscribe).toHaveBeenCalled();
+  });
+
+  it('settings: an expired access token is refreshed once and the call retried', async () => {
+    localStorage.setItem(SIGNED_IN_KEY, '1');
+    let first = true;
+    const api = fakeApi({
+      getReminder: vi.fn(async (token: string) => {
+        if (first) {
+          first = false;
+          throw new ApiError('server', 'status 401', 'invalid_session', 401);
+        }
+        return { slot: 'evening' as const, localTime: '21:00', channel: 'push' as const, hasPushSubscription: false, token };
+      }),
+    });
+    render(<App api={api} storage={localStorage} push={fakePush()} />);
+    await waitFor(() => expect(heading()).toBe(t('account.title')));
+    click(t('account.reminders'));
+    await waitFor(() => expect((screen.getByLabelText(t('reminders.timeLabel')) as HTMLInputElement).value).toBe('21:00'));
+    expect(api.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('signing out on this phone also ends its push subscription', async () => {
+    openLinkAfterSave('evening');
+    const api = fakeApi();
+    const push = fakePush();
+    render(<App api={api} storage={localStorage} push={push} />);
+    await waitFor(() => expect(heading()).toBe(t('push.title')));
+    click(t('push.turnOn'));
+    await waitFor(() => expect(heading()).toBe(t('account.title')));
+    click(t('account.signOut'));
+    await waitFor(() => expect(heading()).toBe(t('welcome.title')));
+    expect(push.unsubscribe).toHaveBeenCalled();
+    expect(api.pushUnsubscribe).toHaveBeenCalledWith('access-1', { endpoint: SUB.endpoint });
+    expect(api.signOut).toHaveBeenCalled();
+  });
+
+  it('every reminder and push string is in resources', () => {
+    for (const key of ['push.title', 'push.body', 'push.turnOn', 'push.notNow', 'reminders.pushUnsupported', 'reminders.pushBlocked']) {
+      expect(t(key)).not.toBe('');
+    }
   });
 });

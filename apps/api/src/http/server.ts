@@ -6,6 +6,7 @@ import { registerAuthRoutes } from './auth.js';
 import { loadContent, type ApiContent } from './content.js';
 import { HttpError } from './errors.js';
 import { registerSnapshotRoutes } from './snapshot.js';
+import { registerReminderRoutes, type PushSettings } from './reminders.js';
 
 export interface ServerOptions {
   content?: ApiContent;
@@ -20,6 +21,8 @@ export interface ServerOptions {
    * account routes are not registered (the Snapshot routes need no database).
    */
   auth?: Omit<AuthDeps, 'consentVersions'>;
+  /** Web Push (VAPID public key). Without it the phone is told push is off and reminders go by email. */
+  push?: PushSettings;
 }
 
 /** Largest request body accepted. A full Snapshot is well under 2 KB. */
@@ -74,7 +77,11 @@ export async function buildServer(opts: ServerOptions = {}): Promise<FastifyInst
 
   app.get('/health', async () => ({ ok: true }));
   registerSnapshotRoutes(app, content);
-  if (opts.auth) registerAuthRoutes(app, { ...opts.auth, consentVersions: content.consentVersions }, content.entryRules);
+  if (opts.auth) {
+    const deps = { ...opts.auth, consentVersions: content.consentVersions };
+    registerAuthRoutes(app, deps, content.entryRules);
+    registerReminderRoutes(app, deps, opts.push ?? { vapidPublicKey: null });
+  }
 
   return app;
 }
