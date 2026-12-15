@@ -31,7 +31,7 @@ describe('check-in copy covers the rules', () => {
       need(`topicQuestion.${t}.question`);
       need(`reasons.question.${t}`);
       rules.topicQuestion[t].forEach((id) => need(`topicQuestion.${t}.options.${id}`));
-      for (const r of matrix.topics[t]) {
+      for (const r of matrix.topics[t] as { id: string; countsAsReason?: boolean }[]) {
         need(`reasons.options.${t}.${r.id}`);
         if (r.countsAsReason !== false) need(`pattern.phrase.${t}.${r.id}`);
       }
