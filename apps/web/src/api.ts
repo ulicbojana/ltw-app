@@ -1,5 +1,6 @@
 /**
  * Calls to the API. Every Snapshot call is compute-only on the server (nothing stored).
+ * Account and sign-in calls (screen 16) are the first that store anything.
  * Requests go to the same origin (/v1/...); in development Vite proxies them.
  */
 import type { ScoreResponse, SnapshotDraft, TopicId } from './types.js';
@@ -8,6 +9,9 @@ export class ApiError extends Error {
   constructor(
     readonly kind: 'offline' | 'server',
     message: string,
+    /** Error code from the API body (for example `consent_required`), when there is one. */
+    readonly code?: string,
+    readonly status?: number,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -16,21 +20,40 @@ export class ApiError extends Error {
 
 const TIMEOUT_MS = 15_000;
 
-async function post<T>(path: string, body: unknown, fetchImpl: typeof fetch = fetch): Promise<T> {
+interface PostOptions {
+  /** Auth routes send and receive the httpOnly refresh cookie; the Snapshot routes never do. */
+  withCookie?: boolean;
+  bearer?: string;
+}
+
+async function post<T>(path: string, body: unknown, fetchImpl: typeof fetch = fetch, opts: PostOptions = {}): Promise<T> {
   let res: Response;
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (opts.bearer) headers.authorization = `Bearer ${opts.bearer}`;
   try {
     res = await fetchImpl(path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      credentials: 'omit',
+      headers,
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+      credentials: opts.withCookie ? 'same-origin' : 'omit',
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
     throw new ApiError('offline', 'network');
   }
-  if (!res.ok) throw new ApiError('server', `status ${res.status}`);
+  if (!res.ok) {
+    let code: string | undefined;
+    try {
+      const err = (await res.json()) as { error?: unknown };
+      if (typeof err.error === 'string') code = err.error;
+    } catch {
+      // No JSON body.
+    }
+    throw new ApiError('server', `status ${res.status}`, code, res.status);
+  }
+  if (res.status === 202 || res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
@@ -47,10 +70,40 @@ export interface ChecksResponse {
   askQuietPlace: boolean | null;
 }
 
+export interface ConsentTicketResponse {
+  stored: false;
+  exit: string | null;
+  consentTicket: string | null;
+}
+
+/** What screen 16 sends with the sign-in link (brief 9.4). Snapshot answers are not part of it yet. */
+export interface Registration {
+  email: string;
+  consentTicket: string;
+  termsTextVersion: string;
+  marketing: { given: boolean; textVersion: string };
+  reminder: 'morning' | 'evening' | 'none';
+  timeZone: string;
+}
+
+export interface SessionResponse {
+  accessToken: string;
+  accessExpiresAt: string;
+}
+
+export type VerifyResponse = ({ status: 'signed_in' | 'created' } & SessionResponse) | { status: 'no_account' };
+
 export interface Api {
   entry(body: { age?: number; safetyItems?: string[] }): Promise<EntryResponse>;
   checks(body: { chosenTopic: TopicId; answers: SnapshotDraft['answers'] }): Promise<ChecksResponse>;
   score(body: { chosenTopic: TopicId; answers: SnapshotDraft['answers']; roles: string[] }): Promise<ScoreResponse>;
+  /** Screen 2: age check plus a signed consent ticket; nothing stored on the server. */
+  consentTicket(body: { age: number; healthTextVersion: string }): Promise<ConsentTicketResponse>;
+  emailLink(body: { email: string }): Promise<void>;
+  verifyLink(body: { token: string; registration?: Registration }): Promise<VerifyResponse>;
+  refresh(): Promise<SessionResponse>;
+  signOut(): Promise<void>;
+  signOutAll(accessToken: string): Promise<void>;
 }
 
 export function httpApi(fetchImpl?: typeof fetch): Api {
@@ -58,5 +111,11 @@ export function httpApi(fetchImpl?: typeof fetch): Api {
     entry: (body) => post('/v1/snapshot/entry', body, fetchImpl),
     checks: (body) => post('/v1/snapshot/checks', body, fetchImpl),
     score: (body) => post('/v1/snapshot/score', body, fetchImpl),
+    consentTicket: (body) => post('/v1/consent/ticket', body, fetchImpl),
+    emailLink: (body) => post('/v1/auth/email-link', body, fetchImpl),
+    verifyLink: (body) => post('/v1/auth/email-link/verify', body, fetchImpl, { withCookie: true }),
+    refresh: () => post('/v1/auth/refresh', undefined, fetchImpl, { withCookie: true }),
+    signOut: () => post('/v1/auth/sign-out', undefined, fetchImpl, { withCookie: true }),
+    signOutAll: (accessToken) => post('/v1/auth/sign-out-all', undefined, fetchImpl, { withCookie: true, bearer: accessToken }),
   };
 }

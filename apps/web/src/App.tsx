@@ -1,14 +1,33 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ApiError, httpApi, type Api } from './api.js';
+import { ApiError, httpApi, type Api, type Registration } from './api.js';
 import { track } from './analytics.js';
 import { t } from './copy.js';
-import { canContinue, emptyDraft, goBack, goForward, topicOfScreen } from './flow.js';
+import { canContinue, emptyDraft, goBack, goForward, looksLikeEmail, topicOfScreen } from './flow.js';
 import { clearDraft, loadDraft, saveDraft } from './storage.js';
+import {
+  clearPending,
+  isMarkedSignedIn,
+  keepSavedSnapshot,
+  loadPending,
+  markSignedIn,
+  phoneTimeZone,
+  savePending,
+  signInTokenFromHash,
+} from './session.js';
 import type { OverlayId, ScoreResponse, SnapshotDraft } from './types.js';
 import { ErrorNote, Layout, PrimaryButton } from './components/ui.js';
 import * as S from './screens/snapshot.js';
 import { Crisis, Exit, Support } from './screens/safety.js';
 import { Result } from './screens/result.js';
+import { AccountHome, CheckEmail, Save, SignIn } from './screens/account.js';
+
+/** Sign-in views drawn instead of the Snapshot flow. */
+type AuthView =
+  | { view: 'none' }
+  | { view: 'signIn'; email: string }
+  | { view: 'checkEmail'; email: string; from: 'save' | 'signIn' }
+  | { view: 'verifying' }
+  | { view: 'account'; accessToken: string };
 
 export interface AppProps {
   api?: Api;
@@ -26,6 +45,10 @@ export function App({ api = httpApi(), storage = localStorage }: AppProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ScoreResponse | null>(null);
+  const [auth, setAuth] = useState<AuthView>(() =>
+    signInTokenFromHash(location.hash) || isMarkedSignedIn(storage) ? { view: 'verifying' } : { view: 'none' },
+  );
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Keep progress on the phone once she has started (brief 4.1). Never after an exit.
   useEffect(() => {
@@ -86,19 +109,134 @@ export function App({ api = httpApi(), storage = localStorage }: AppProps) {
     }
   };
 
+  // ---- Screen 16 and sign-in (brief 9.4) ----
+
+  const sendLink = (email: string, from: 'save' | 'signIn') =>
+    withServer(async () => {
+      await api.emailLink({ email: email.trim() });
+      setNotice(null);
+      setAuth({ view: 'checkEmail', email: email.trim(), from });
+    });
+
+  const requestSaveLink = () => {
+    if (!draft.consentTicket) {
+      // No screen-2 ticket on this phone (for example an old draft): screen 2 again, then back here.
+      history.pushState(null, '');
+      setDraft({ ...goForward(draft, 'consent'), consentHealth: false, resumeSave: true });
+      return;
+    }
+    const registration: Registration = {
+      email: draft.saveEmail!.trim(),
+      consentTicket: draft.consentTicket,
+      termsTextVersion: t('save.termsTextVersion'),
+      marketing: { given: draft.saveMarketing === true, textVersion: t('save.marketingTextVersion') },
+      reminder: draft.saveReminder!,
+      timeZone: phoneTimeZone(),
+    };
+    savePending(storage, registration);
+    return sendLink(registration.email, 'save');
+  };
+
+  const signedIn = (accessToken: string) => {
+    markSignedIn(storage, true);
+    setAuth({ view: 'account', accessToken });
+  };
+
+  const signedOut = () => {
+    markSignedIn(storage, false);
+    setAuth({ view: 'none' });
+  };
+
+  /** Opens a sign-in link (#signin=…): on start, or when the link opens in a tab that is already on the app. */
+  const openLink = async (token: string) => {
+    // Take the token out of the address bar and history straight away.
+    history.replaceState(null, '', location.pathname + location.search);
+    setAuth({ view: 'verifying' });
+    const registration = loadPending(storage);
+    try {
+      const r = await api.verifyLink(registration ? { token, registration } : { token });
+      if (r.status === 'no_account') {
+        // "Already started? Sign in" with no saved Snapshot: start at screen 2 (brief 9.4).
+        setAuth({ view: 'none' });
+        setDraft((d) => (d.history.length > 0 ? d : goForward(emptyDraft(), 'consent')));
+        setError(t('signIn.noAccount'));
+        return;
+      }
+      clearPending(storage);
+      if (r.status === 'created') {
+        // The stored draft is always the latest one (saved on every change).
+        keepSavedSnapshot(storage, loadDraft(storage));
+        setDraft(emptyDraft());
+      }
+      signedIn(r.accessToken);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'consent_required') {
+        // The screen-2 ticket expired: screen 2 again, then straight back to screen 16.
+        setAuth({ view: 'none' });
+        setDraft((d) => ({ ...goForward(d, 'consent'), consentHealth: false, consentTicket: undefined, resumeSave: true }));
+        setError(t('signIn.consentExpired'));
+        return;
+      }
+      const message =
+        err instanceof ApiError && err.code === 'account_closed'
+          ? t('signIn.accountClosed')
+          : err instanceof ApiError && err.kind === 'server'
+            ? t('signIn.linkInvalid')
+            : errorText(err);
+      setAuth({ view: 'signIn', email: registration?.email ?? '' });
+      setError(message);
+    }
+  };
+
+  useEffect(() => {
+    const onHash = () => {
+      const token = signInTokenFromHash(location.hash);
+      if (token) void openLink(token);
+    };
+    addEventListener('hashchange', onHash);
+    const token = signInTokenFromHash(location.hash);
+    if (token) {
+      void openLink(token);
+    } else if (isMarkedSignedIn(storage)) {
+      // Restore the session on start.
+      void api.refresh().then(
+        (s) => signedIn(s.accessToken),
+        (err) => {
+          // Offline: keep the flag and try again next time; otherwise the session has ended.
+          if (!(err instanceof ApiError && err.kind === 'offline')) markSignedIn(storage, false);
+          setAuth({ view: 'none' });
+        },
+      );
+    }
+    return () => removeEventListener('hashchange', onHash);
+  }, []);
+
   const onContinue = () => {
     if (!canContinue(draft)) {
+      if (draft.screen === 'save') {
+        return setError(looksLikeEmail(draft.saveEmail) ? t('save.reminderRequired') : t('save.emailInvalid'));
+      }
       setError(t('common.required'));
       return;
     }
     const topic = topicOfScreen(draft.screen);
     switch (draft.screen) {
       case 'consent':
+        // Age check and a signed consent ticket in one call; the server stores nothing (rule 9).
         return withServer(async () => {
-          const r = await api.entry({ age: draft.age! });
+          const healthTextVersion = t('consent.textVersion');
+          const r = await api.consentTicket({ age: draft.age!, healthTextVersion });
           if (r.exit) return exit(r.exit);
-          forward({ ...draft, consentTextVersion: t('consent.textVersion') });
+          if (!r.consentTicket) throw new ApiError('server', 'no ticket');
+          const next = { ...draft, consentTextVersion: healthTextVersion, consentTicket: r.consentTicket, resumeSave: false };
+          if (draft.resumeSave) {
+            history.pushState(null, '');
+            return setDraft(goForward(next, 'save'));
+          }
+          forward(next);
         });
+      case 'save':
+        return requestSaveLink();
       case 'safetyCheck':
         if (draft.safetyNone) return forward(draft);
         return withServer(async () => {
@@ -172,6 +310,82 @@ export function App({ api = httpApi(), storage = localStorage }: AppProps) {
     );
   }
 
+  if (auth.view === 'verifying') {
+    return (
+      <Layout title={t('signIn.verifying')} screenKey="verifying">
+        <p aria-live="polite">{t('signIn.verifying')}</p>
+      </Layout>
+    );
+  }
+
+  if (auth.view === 'account') {
+    const { accessToken } = auth;
+    const out = (all: boolean) =>
+      withServer(async () => {
+        await (all ? api.signOutAll(accessToken) : api.signOut());
+        signedOut();
+      });
+    return (
+      <Layout title={t('account.title')} screenKey="account" onOverlay={openOverlay}>
+        <AccountHome onSignOut={() => out(false)} onSignOutAll={() => out(true)} />
+        <ErrorNote message={error} />
+      </Layout>
+    );
+  }
+
+  if (auth.view === 'signIn') {
+    const { email } = auth;
+    const submit = () => (looksLikeEmail(email) ? sendLink(email, 'signIn') : setError(t('save.emailInvalid')));
+    return (
+      <Layout
+        title={t('signIn.title')}
+        screenKey="signIn"
+        onBack={() => {
+          setError(null);
+          setAuth({ view: 'none' });
+        }}
+        onOverlay={openOverlay}
+      >
+        <SignIn
+          email={email}
+          onInput={(v) => {
+            setError(null);
+            setAuth({ view: 'signIn', email: v });
+          }}
+        />
+        <div class="actions">
+          <ErrorNote message={error} />
+          <PrimaryButton onClick={submit} busy={busy}>
+            {t('signIn.submit')}
+          </PrimaryButton>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (auth.view === 'checkEmail') {
+    const { email, from } = auth;
+    return (
+      <Layout title={t('checkEmail.title')} screenKey="checkEmail" onOverlay={openOverlay}>
+        <CheckEmail
+          email={email}
+          notice={notice}
+          onResend={() =>
+            withServer(async () => {
+              await api.emailLink({ email });
+              setNotice(t('checkEmail.resent'));
+            })
+          }
+          onOtherEmail={() => {
+            setNotice(null);
+            setAuth(from === 'save' ? { view: 'none' } : { view: 'signIn', email: '' });
+          }}
+        />
+        <ErrorNote message={error} />
+      </Layout>
+    );
+  }
+
   const props = { draft, update };
   const topic = topicOfScreen(draft.screen);
   const back =
@@ -188,7 +402,14 @@ export function App({ api = httpApi(), storage = localStorage }: AppProps) {
   switch (draft.screen) {
     case 'welcome':
       title = t('welcome.title');
-      body = <S.Welcome />;
+      body = (
+        <S.Welcome
+          onSignIn={() => {
+            setError(null);
+            setAuth({ view: 'signIn', email: '' });
+          }}
+        />
+      );
       break;
     case 'consent':
       title = t('consent.title');
@@ -225,7 +446,12 @@ export function App({ api = httpApi(), storage = localStorage }: AppProps) {
     case 'result':
       title = t('result.title');
       body = result ? (
-        <Result result={result} draft={draft} onSupport={() => openOverlay('support')} />
+        <>
+          <Result result={result} draft={draft} onSupport={() => openOverlay('support')} />
+          <div class="actions">
+            <PrimaryButton onClick={() => forward(draft)}>{t('result.save')}</PrimaryButton>
+          </div>
+        </>
       ) : (
         <>
           {busy && <p aria-live="polite">{t('result.loading')}</p>}
@@ -233,6 +459,10 @@ export function App({ api = httpApi(), storage = localStorage }: AppProps) {
           {error && <PrimaryButton onClick={loadResult}>{t('common.retry')}</PrimaryButton>}
         </>
       );
+      break;
+    case 'save':
+      title = t('save.title');
+      body = <Save {...props} onOverlay={openOverlay} />;
       break;
     default:
       title = t(`snapshot.topics.${topic}`);
@@ -246,7 +476,7 @@ export function App({ api = httpApi(), storage = localStorage }: AppProps) {
         <div class="actions">
           <ErrorNote message={error} />
           <PrimaryButton onClick={onContinue} busy={busy}>
-            {draft.screen === 'welcome' ? t('welcome.start') : t('common.continue')}
+            {draft.screen === 'welcome' ? t('welcome.start') : draft.screen === 'save' ? t('save.submit') : t('common.continue')}
           </PrimaryButton>
         </div>
       )}

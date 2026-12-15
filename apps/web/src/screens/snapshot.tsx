@@ -12,12 +12,14 @@ export interface ScreenProps {
 
 const options = (key: string): Option[] => optionIds(key).map((id) => ({ id, label: t(`${key}.${id}`) }));
 
-export function Welcome() {
+export function Welcome({ onSignIn }: { onSignIn: () => void }) {
   return (
     <>
       <p>{t('welcome.body')}</p>
-      <p class="muted">
-        {t('welcome.signIn')} — {t('welcome.signInLater')}
+      <p>
+        <button type="button" class="link-button" onClick={onSignIn}>
+          {t('welcome.signIn')}
+        </button>
       </p>
     </>
   );

@@ -195,6 +195,14 @@ describe('membership and offers', () => {
     expect(Number(count)).toBe(2);
   });
 
+  it('a reminder slot may wait for its exact time; "No thanks" has none (0002)', async () => {
+    const pid = await createAccount();
+    await db.insertInto('reminder').values({ pid, slot: 'evening', local_time: null, channel: 'push' }).execute();
+    await expect(
+      db.updateTable('reminder').set({ slot: 'none', local_time: '07:30' }).where('pid', '=', pid).execute(),
+    ).rejects.toThrow();
+  });
+
   it('deleting an account removes everything that points at it', async () => {
     const pid = await createAccount();
     await db.insertInto('reminder').values({ pid, slot: 'morning', local_time: '07:30', channel: 'push' }).execute();

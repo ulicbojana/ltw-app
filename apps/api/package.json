@@ -15,6 +15,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
     "@fastify/rate-limit": "^11.3.0",
     "@ltw/engine": "0.0.0",
     "fastify": "^5.12.9",

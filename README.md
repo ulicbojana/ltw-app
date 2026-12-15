@@ -64,6 +64,26 @@ Screen-flow decisions the client needs before the Snapshot is complete. Same log
 - `/entry` — body `{ age?, safetyItems? }`, returns `{ exit }` (exit type or `null`). Screens 2 and 3, brief 8.1. Values in `content/safety-entry.json` **[PROVISIONAL]**.
 - `/checks` — body `{ chosenTopic, answers }` (answers so far), returns `safety.showSafetyQuestion` (6a, brief 8.2) and `askQuietPlace` (screen 11, brief 4.5; the condition is `quietPlaceQuestion` in `content/snapshot-rules.json`). `null` means the answers so far do not decide it; the client never guesses.
 
+### Accounts and sign-in (screen 16; brief 9.4, 10.2)
+
+Code: `apps/api/src/auth/` and `apps/api/src/http/auth.ts`. Registered only when `IDENTITY_DATABASE_URL` is set (run `npm run db:up` and `npm run db:migrate:all` first); without it the API starts with the Snapshot routes only.
+
+| Route | What it does |
+| --- | --- |
+| `POST /v1/consent/ticket` | Screen 2. Age check (same rules as `/entry`) and, if she may continue, a **signed** consent ticket with the health-data text version. **Stores nothing**: the ticket is written only when the account is created, so an exit on screen 2 or 3 leaves no trace (rule 9). |
+| `POST /v1/auth/email-link` | Sends a sign-in link. Always `202` with the same body (never reveals whether an account exists). Limits: per IP, and per email address per hour. |
+| `POST /v1/auth/email-link/verify` | Opens the link (single use, 15 min). Existing account: signs in. No account + screen-16 `registration` with a valid ticket: creates the account (user, screen-2 consent with the time she ticked it, terms consent, marketing only if ticked, reminder choice) in one transaction, then signs in. No account and no registration: `no_account`, and the PWA starts at screen 2. |
+| `POST /v1/auth/refresh` | New access token from the httpOnly refresh cookie (rotated on every use). |
+| `POST /v1/auth/sign-out`, `POST /v1/auth/sign-out-all` | This device / all devices (brief 10.2). Takes effect at once. |
+| `GET /v1/me` | Sign-in method, plan, time zone. No email, no answers. |
+
+- **No email is sent yet.** The email provider is not chosen (plan 8). The dev mailer prints the link in the API terminal; open it in the browser. Production refuses to start until a provider is wired in.
+- Sessions: a short access token (15 min, kept in memory on the phone) plus a refresh token in an httpOnly, `SameSite=Strict` cookie limited to `/v1/auth` (30 days, sliding). Every authenticated call checks the session row, so sign-out works immediately.
+- Email is stored sealed (AES-GCM, identity-side key) plus an HMAC for lookup; never in clear, never in logs. Keys: `AUTH_EMAIL_ENC_KEY`, `AUTH_EMAIL_HMAC_KEY`, `AUTH_TOKEN_KEY` (see `.env.example`); local development falls back to fixed dev keys with a warning, production refuses to start without them.
+- Accepted consent text versions: `content/consent-versions.json` (placeholder versions; a test checks they match the resource files).
+- **Snapshot answers are not uploaded to the account yet** (waits on Q2 and DM-1). After the account is created the PWA keeps them on the phone under `ltw.savedSnapshot.v1`.
+- Not built yet: Google sign-in (needs an OAuth client; it must use the same consent-ticket route), country guess for crisis numbers, push permission after the reminder choice, screen 17 offer, screen 18 (a stand-in shows "signed in" with sign-out buttons).
+
 ## PWA (`apps/web`, plan section 3)
 
 Preact + Vite, no UI kit. Screens 1–11, the result (12), the crisis screen, the exit screens and Support (15). Rules are never evaluated on the phone: entry exits, 6a, the quiet-place question and the result all come from the API.
@@ -90,6 +110,14 @@ npm run preview -w @ltw/web    # serve the build (with the service worker)
 8. **Offline mid-Snapshot.** Exits, 6a and the quiet-place question are decided on the server, so offline she sees "can't connect, try again" and stays on the screen. Brief 10.1 asks for offline only for the check-in and the crisis numbers. **Open** whether that is acceptable (Ivana).
 9. **safety_event before an account.** Brief 8.5 stores every safety event; 9.4 stores nothing before screen 16. The 6a route currently stores nothing. Same family as Q2. **Open** (Ivana, counsel).
 10. **9a periods options and roles.** Not in the brief; ids and labels are placeholders (see also question 4). **Open** (Screen Copy).
+
+### Open questions from accounts and sign-in (not decided here; raise in the shared channel)
+
+11. **Is the reminder choice required on screen 16?** Brief 9.4: "reminder Morning · Evening · No thanks, nothing pre-selected". Not said whether she can save without choosing. Now she must pick one (No thanks is a choice). **Open** (Ivana).
+12. **Default times for Morning and Evening.** Not in the brief; the exact time is set in settings (9.5). Stored as "slot, no exact time yet" (migration 0002). **Open** (Ivana).
+13. **Sign-in link opened in another browser.** Screen 16 keeps the registration on the phone until she opens the link. If the email app opens the link in a different browser, there is nothing to attach, so she is told to start at screen 2. Copy says "open it on this phone". **Open** whether that is acceptable, or the server should hold the pending registration (Ivana).
+14. **Lifetimes.** Sign-in link 15 min, consent ticket 24 h, access 15 min, session 30 days sliding. Not in the brief (only the reminder link's 36 h is). **Open** for the security review.
+15. **Sign out on a shared phone.** Signing out keeps the saved Snapshot answers on the phone until they can be uploaded (Q2, DM-1). **Open** (Ivana, counsel).
 
 ## Data model (plan section 4)
 

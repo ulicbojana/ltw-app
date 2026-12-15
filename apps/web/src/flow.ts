@@ -26,7 +26,7 @@ export function emptyDraft(): SnapshotDraft {
   };
 }
 
-/** Every screen in order for this draft, from welcome to result. */
+/** Every screen in order for this draft, from welcome to saving (16). */
 export function screenSequence(d: SnapshotDraft): ScreenId[] {
   const seq: ScreenId[] = ['welcome', 'consent', 'safetyCheck', 'topic'];
   if (d.chosenTopic) {
@@ -36,7 +36,7 @@ export function screenSequence(d: SnapshotDraft): ScreenId[] {
       if (topic === 'mood' && d.showSafetyQuestion) seq.push('safetyQuestion');
     }
   }
-  seq.push('aboutYou', 'medicines', 'tried', 'fitsLife', 'result');
+  seq.push('aboutYou', 'medicines', 'tried', 'fitsLife', 'result', 'save');
   return seq;
 }
 
@@ -82,6 +82,8 @@ export function canContinue(d: SnapshotDraft): boolean {
       return Object.entries(d.tried).every(([id, o]) => TRIED_WITHOUT_OUTCOME.includes(id) || o !== null);
     case 'fitsLife':
       return d.time !== undefined && d.energy !== undefined && (!d.askQuietPlace || d.quietPlace !== undefined);
+    case 'save':
+      return looksLikeEmail(d.saveEmail) && d.saveReminder !== undefined;
     default:
       return true;
   }
@@ -105,4 +107,9 @@ export function answerOptions(statement: string): string[] {
 /** Body for POST /v1/snapshot/score. Only what the engine needs; 9b, 10, 11 stay on the phone. */
 export function scoreRequest(d: SnapshotDraft) {
   return { chosenTopic: d.chosenTopic!, answers: d.answers, roles: d.roles };
+}
+
+/** Light check before sending; the server does the real validation. */
+export function looksLikeEmail(value: string | undefined): value is string {
+  return value !== undefined && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) && value.trim().length <= 254;
 }
