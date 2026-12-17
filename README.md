@@ -34,14 +34,12 @@ The result carries `rulesVersion` and `safety.safetyRulesVersion`, so a stored s
 
 Safety comes first: callers must act on `result.safety` before showing pattern, links or a step.
 
-### Open questions (not decided here; see brief 1 — raise in the shared channel)
+### Snapshot questions answered by Ivana (17 Dec 2026)
 
-Checked against the brief on 14 Dec 2026: none of the four is answered there.
-
-1. **Screen 13 tie without her topic.** Brief 4.4 (end): "On screen 13 the topic with the highest score is framed … on a tie, her own topic is framed." That does not cover a tie between two other topics (e.g. she chose Sleep, Mood = Body = 8). The scorer returns `{ status: 'unresolved_tie', topics }` instead of choosing. **Open.**
-2. **Order of "her words".** Brief 4.2 (under the statement table): "Her words: on the result, the statements she answered Often or Almost always." No order is given. Current order: her chosen topic first, then Sleep, Mood, Focus, Body (the order she saw them), statements in s1..s4 order. **Open.**
-3. **Pattern and links when personalisation stops** (m3 and m4 both Almost always). Brief 8.2: "Personalisation stops: no step in that session." It says nothing about the pattern name and links. The scorer still computes them and sets `safety.personalisationStopped`. **Open.**
-4. **Role ids for screen 9a.** Brief 4.1 lists 9a only as "Periods and roles"; 4.4 link rule 3 names only "None of these". No role values are listed (they may be in Screen Copy, which is not in this repo). The "None of these" id is set in the rules (`roles.noneId`, currently `"none"`). **Open.**
+1. **Screen 13 tie without her topic.** The topic with more "Almost always" answers is framed; if still equal, the fixed order Sleep, Mood, Focus, Body. `framing` in `content/snapshot-rules.json`. `framedTopic.by` says which rule decided.
+2. **Order of "her words".** At most three. Almost always first, then Often. On a tie her chosen topic first, then Sleep, Mood, Focus, Body, then statement order (s1, s2...). `herWords` in the rules.
+3. **After "Yes" on 6a and "Close"** (temporary). The Snapshot ends on a calm screen with a Support link: no pattern, links, areas, step or offer. When she comes back she continues where she stopped, and 6a is asked again if its condition still holds. Built as the [PROVISIONAL] setting `afterSafetyYes.onClose` in `content/safety-snapshot.json` (`calm_end`, or `result_without_step` if the safety reviewer decides so); the server sends it with the 6a decision. **Still open:** m3 and m4 both Almost always when she answers 6a "No" or "Prefer not to say" (brief 8.2: warning on the result, "no step"); pattern and links are still returned there.
+4. **9a role ids:** `work`, `children`, `carer` (parent or relative), `home`, `none`. "none" excludes the others; the engine refuses unknown or combined ids. Stored with the Snapshot so they can feed the step engine later (not in v1). Labels are still placeholders until Screen Copy.
 
 ## API (plan section 6.1)
 
@@ -51,18 +49,18 @@ Checked against the brief on 14 Dec 2026: none of the four is answered there.
 
 Body: `{ chosenTopic, answers: { s1: "never" | "sometimes" | "often" | "almostAlways" | "preferNotToSay", ... }, roles: [...] }`. Runs `scoreSnapshot` with the rules in `content/` and returns ids only, with `safety` first and `stored: false`.
 
-- **Stores nothing and writes no decision log.** Before screen 16 the server only computes (brief 9.4). Whether a decision log is written before an account exists is open question **Q2** (`docs/technical-plan.md`, section 12); until it is decided this route has no database access.
+- **Stores nothing and writes no decision log.** Before screen 16 the server only computes (brief 9.4). Q2 is decided (Ivana, 17 Dec 2026): the decision record goes back to the phone with the result and is sent with the answers only when she saves on screen 16. That upload is not built yet, so this route still has no database access.
 - Request bodies are never logged; request log lines carry method, route, status and time only (no IP). Error responses never echo submitted values.
 - Topic scores are not returned (area words only).
 - Rate limited per IP; `Cache-Control: no-store`.
-- When `safety.personalisationStopped` is true, pattern and links are still returned as the engine computes them (open question 3 above).
+- When `safety.personalisationStopped` is true, pattern and links are still returned as the engine computes them (the part of question 3 that is still open).
 
 ### `POST /v1/snapshot/entry` and `POST /v1/snapshot/checks` — compute only, nothing stored
 
 Screen-flow decisions the client needs before the Snapshot is complete. Same logging and storage rules as `/score`.
 
 - `/entry` — body `{ age?, safetyItems? }`, returns `{ exit }` (exit type or `null`). Screens 2 and 3, brief 8.1. Values in `content/safety-entry.json` **[PROVISIONAL]**.
-- `/checks` — body `{ chosenTopic, answers }` (answers so far), returns `safety.showSafetyQuestion` (6a, brief 8.2) and `askQuietPlace` (screen 11, brief 4.5; the condition is `quietPlaceQuestion` in `content/snapshot-rules.json`). `null` means the answers so far do not decide it; the client never guesses.
+- `/checks` — body `{ chosenTopic, answers }` (answers so far), returns `safety.showSafetyQuestion` (6a, brief 8.2), `safety.onCloseAfterYes` (the [PROVISIONAL] calm-end setting, question 3 above) and `askQuietPlace` (screen 11, brief 4.5; the condition is `quietPlaceQuestion` in `content/snapshot-rules.json`). `null` means the answers so far do not decide it; the client never guesses.
 
 ### Accounts and sign-in (screen 16; brief 9.4, 10.2)
 
@@ -86,7 +84,7 @@ Code: `apps/api/src/auth/` and `apps/api/src/http/auth.ts`. Registered only when
 
 ## PWA (`apps/web`, plan section 3)
 
-Preact + Vite, no UI kit. Screens 1–11, the result (12), the crisis screen, the exit screens and Support (15). Rules are never evaluated on the phone: entry exits, 6a, the quiet-place question and the result all come from the API.
+Preact + Vite, no UI kit. Screens 1–11, the result (12), the crisis screen, the exit screens and Support (15). Rules are not evaluated on the phone: entry exits, 6a, the quiet-place question and the result all come from the API. The one exception, decided by Ivana (plan Q3), is "Very low N days in a row" in a check-in saved offline: the phone runs the server's own function with values the server sent, so 6a is asked at once.
 
 ```
 npm start -w @ltw/api          # API on :3000
@@ -105,11 +103,11 @@ npm run preview -w @ltw/web    # serve the build (with the service worker)
 ### Open questions from the PWA screens (not decided here; raise in the shared channel)
 
 5. **Several items ticked on screen 3.** Brief 8.1 gives one exit per item but no order. `exitOrder` in `content/safety-entry.json` follows the order of the 8.1 table. **Open** (safety reviewer, Ivana).
-6. **Where "Close" on the crisis screen leads.** Brief 8.2 only names the "Close" button. Now it continues the Snapshot with personalisation stopped for the session. **Open** (safety reviewer, Ivana).
+6. **Where "Close" on the crisis screen leads.** Answered by Ivana (17 Dec 2026), temporary: the calm end, see Snapshot question 3.
 7. **Age on screen 2.** Brief 8.1 gives the bands (under 18, outside 38–55) but not how she enters her age. Now a number in years. **Open** (Screen Copy).
 8. **Offline mid-Snapshot.** Exits, 6a and the quiet-place question are decided on the server, so offline she sees "can't connect, try again" and stays on the screen. Brief 10.1 asks for offline only for the check-in and the crisis numbers. **Open** whether that is acceptable (Ivana).
 9. **safety_event before an account.** Brief 8.5 stores every safety event; 9.4 stores nothing before screen 16. The 6a route currently stores nothing. Same family as Q2. **Open** (Ivana, counsel).
-10. **9a periods options and roles.** Not in the brief; ids and labels are placeholders (see also question 4). **Open** (Screen Copy).
+10. **9a periods options and roles.** Role ids are decided (Snapshot question 4). Periods options and all labels are still placeholders. **Open** (Screen Copy).
 
 ### Open questions from accounts and sign-in (not decided here; raise in the shared channel)
 
@@ -169,6 +167,7 @@ After the account is created on screen 16 (not screens 17 or 18: in the brief th
 - **No card JSON yet.** `content/cards.json` (brief source 4) has not been delivered. Without it there is no card question. Outside production the API uses `infra/dev/cards.fixture.json` (the four fallback cards from brief 5.4, with made-up timings).
 - Answers are sealed in the vault with her data key; only date, day number, topic, step and ids are in clear. Every warning, 6a question and screen-21 report is a `safety_event`. Every rule message (safety, pattern, offer) writes a `decision_log` row with what was counted and the content versions.
 - Membership offer after a pattern: free users only, at most 2 in any 7 days (counts every `offer_event`). The offer screen (17) is not built, so screen 20 shows only the offer line.
+- Time zone (plan Q6, Ivana 17 Dec 2026): her days count in the zone where she did the Snapshot (`dayTimeZone` in `content/checkin-rules.json`; `phone` switches to the phone's zone). Each check-in also stores the zone the phone reported (`checkin.reported_time_zone`, vault migration 0002), so that switch stays possible. `GET /v1/checkin/today` returns `dayTimeZone`, and an offline check-in is dated in it.
 - Offline: the check-in opens from the last form kept on the phone, is saved in `ltw.checkinOutbox.v1`, and is sent on the `online` event or the next app start. A resend edits the same day (acceptance 12.1 #6). Background Sync in the service worker is not used yet.
 - Vault connection: `VAULT_DATABASE_URL` in `.env` (and `VAULT_LOCAL_MASTER_KEY`, or the fixed development key). Production does not start with a vault until the key service is chosen (plan 7).
 - Not built yet: new step for a member after a pattern (needs the step engine), "other topic 3+ times" (weekly review), the review-based warnings, the reminder sender and the 36-hour reminder link.
@@ -184,7 +183,7 @@ After the account is created on screen 16 (not screens 17 or 18: in the brief th
 25. **Pattern details.** "[n] of your last [m] nights": m is now the number of her check-ins in the 7 days. Two reasons at once: higher count first, then matrix order. The pattern shows only on a check-in that reports that reason that day (otherwise it would show, with an offer, every day for a week). **Open** (Ivana).
 26. **"Nothing clear" (Mood)** counts as a reason now; only "Not sure" is excluded in the brief. **Open** (Ivana).
 27. **Late offline check-ins and editing past days.** Now any date from day 1 to today is accepted (a check-in made offline can arrive days later). The brief only says the same day edits. **Open** (Ivana).
-28. **Safety route for a check-in made offline** is plan Q3; now the server's answer is shown when it syncs.
+28. **Safety route for a check-in made offline** (plan Q3). Answered by Ivana (17 Dec 2026): the phone checks "Very low" N days in a row itself and asks 6a at once, also offline. Built: the rule values and her last day ratings come with `GET /v1/checkin/today`; an offline 6a answer is sent right after its check-in syncs, so 6a is not asked twice.
 29. **After "Yes" on 6a in the check-in** the crisis screen opens and nothing else from that check-in follows (pattern, offer). **Open** (safety reviewer, Ivana).
 30. **Card JSON and Recommendation Library v7 are not in the repo** (brief sources 3 and 4). Needed for card titles, `checkWhen`, `opts`, `na`, and for the step engine. **Open** (Ivana).
 31. **Copy:** every check-in string not quoted from the brief is `[PLACEHOLDER]` (including the warning for "Very low" 3 days, screen 21 title and the card question wording). **Open** (Screen Copy).
@@ -227,4 +226,4 @@ npm run dev -w @ltw/api     # API on http://localhost:3000
 
 CI also runs a separate job that starts this same `docker-compose.yml` and applies the migrations to real PostgreSQL, so a migration that only works in PGlite is caught.
 
-The technical plan's open questions (Q1–Q11) are in `docs/technical-plan.md`, section 12.
+The technical plan's open questions (Q1–Q11) are in `docs/technical-plan.md`, section 12, with Ivana's answers of 17 Dec 2026 in 12.1. Her copy corrections to Screen Copy v5.1: `docs/copy-corrections.md`.

@@ -2,7 +2,8 @@
  * Structure the client needs to draw the Snapshot screens: which statements belong to
  * which topic, which safety-check items exist, which statement allows "Prefer not to say".
  * Read from the same content files the server uses, so screens and engine cannot drift.
- * The client never evaluates a rule from these files: decisions come from the API.
+ * The client never evaluates a rule from these files: decisions come from the API. (The one rule
+ * the phone runs, offline, uses values the server sends: see outbox.ts, plan Q3.)
  */
 import snapshotRules from '../../../content/snapshot-rules.json';
 import entryRules from '../../../content/safety-entry.json';
