@@ -1,0 +1,4 @@
+{
+  "_source": "Copy for the step on screen 12. 'fallbackIntro' is quoted from brief 5.4 and confirmed by Ivana on 17 Dec 2026 (docs/copy-corrections.md item 3). Card titles live in resources/en/checkin.json (cards.*) until the Recommendation Library v7 arrives.",
+  "fallbackIntro": "This is a gentle place to start. We'll suggest more as your diary grows."
+}

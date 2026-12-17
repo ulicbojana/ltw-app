@@ -1,6 +1,6 @@
 {
-  "version": "snapshot-rules-1.1.0",
-  "date": "2026-12-14",
+  "version": "snapshot-rules-1.2.0",
+  "date": "2026-12-17",
   "source": "LTW Developer Brief v1 (unified), sections 4.2-4.5",
   "topics": ["sleep", "mood", "focus", "body"],
   "statements": {
@@ -25,8 +25,20 @@
     { "min": 3, "max": 5, "key": "a_little" },
     { "min": 0, "max": 2, "key": "not_much" }
   ],
-  "herWordsMinAnswer": "often",
+  "herWords": {
+    "note": "Ivana, 17 Dec 2026 (README question 2): at most three; Almost always first, then Often; on a tie her chosen topic first, then tieOrder, then statement order within the topic (s1, s2...).",
+    "max": 3,
+    "answers": ["almostAlways", "often"],
+    "tieOrder": ["sleep", "mood", "focus", "body"]
+  },
+  "framing": {
+    "note": "Screen 13 (brief 4.4): the highest topic score is framed; on a tie her own topic. Ivana, 17 Dec 2026 (README question 1): a tie without her topic goes to the topic with more 'countAnswer' answers, then tieOrder.",
+    "countAnswer": "almostAlways",
+    "tieOrder": ["sleep", "mood", "focus", "body"]
+  },
   "roles": {
+    "note": "Screen 9a role ids, Ivana 17 Dec 2026 (README question 4). 'carer' = parent or relative. 'none' excludes the others. Stored with the Snapshot so they can feed the step engine later (not in v1).",
+    "ids": ["work", "children", "carer", "home", "none"],
     "noneId": "none"
   },
   "patterns": [

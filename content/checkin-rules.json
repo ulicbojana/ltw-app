@@ -1,8 +1,12 @@
 {
-  "version": "checkin-rules-0.1.0",
-  "date": "2026-12-15",
+  "version": "checkin-rules-0.2.0",
+  "date": "2026-12-17",
   "note": "Daily check-in rules (brief 6.1, 6.2, 6.4). Data, not code (CLAUDE.md rule 3). Option ids are developer ids; every label lives in resources/en/checkin.json. The position of an option in its list is its stored value (day rating 0-4, topic answer 0-3, wakings 0-3), as the brief numbers them. Items marked OPEN are not decided in the brief: see README, check-in open questions.",
   "source": "LTW Developer Brief v1 (unified), sections 6.1, 6.2, 6.4",
+  "dayTimeZone": {
+    "note": "Which time zone counts her days and reminders (plan Q6, Ivana 17 Dec 2026): 'snapshot' = the zone where she did the Snapshot; 'phone' = the phone's zone at each check-in. The phone's zone is stored with every check-in either way, so this can switch later.",
+    "value": "snapshot"
+  },
   "dayRating": ["very_low", "low", "ok", "good", "very_good"],
   "tried": ["yes", "partly", "no"],
   "barrierWhenTried": "no",

@@ -97,6 +97,8 @@ interface Journey {
   topic: TopicId;
   startLocalDate: LocalDate;
   cardAnswers: { timing: CardQuestionTiming; localDate: LocalDate; payload: Uint8Array }[];
+  /** The zone she did the Snapshot in. */
+  snapshotTimeZone: string;
 }
 
 const clock = (deps: CheckinDeps) => (deps.now ? deps.now() : new Date());
@@ -106,8 +108,19 @@ function todayIn(timeZone: string, now: Date): LocalDate {
   return localDateIn(timeZone, now);
 }
 
+/**
+ * The zone her days are counted in (plan Q6, Ivana 17 Dec 2026): by default the zone where she did
+ * the Snapshot, so travelling never counts a day twice or skips one; `dayTimeZone: "phone"` in the
+ * rules switches to the phone's zone. The phone's zone is always checked, because it is stored.
+ */
+function dayZone(deps: CheckinDeps, snapshotTimeZone: string | undefined, phoneTimeZone: string): string {
+  if (!isTimeZone(phoneTimeZone)) throw new CheckinError('invalid_time_zone', 'Unknown time zone');
+  if (deps.content.checkinRules.dayTimeZone === 'snapshot' && snapshotTimeZone && isTimeZone(snapshotTimeZone)) return snapshotTimeZone;
+  return phoneTimeZone;
+}
+
 async function loadJourney(deps: CheckinDeps, pid: string): Promise<Journey> {
-  const snap = await deps.vault.selectFrom('snapshot').select(['completed_local_date']).where('pid', '=', pid).executeTakeFirst();
+  const snap = await deps.vault.selectFrom('snapshot').select(['completed_local_date', 'time_zone']).where('pid', '=', pid).executeTakeFirst();
   const step = await deps.vault
     .selectFrom('step')
     .select(['id', 'card_id', 'topic', 'start_local_date'])
@@ -127,6 +140,7 @@ async function loadJourney(deps: CheckinDeps, pid: string): Promise<Journey> {
     topic: step.topic,
     startLocalDate: step.start_local_date,
     cardAnswers: cardAnswers.map((a) => ({ timing: a.timing, localDate: a.local_date, payload: a.payload_enc })),
+    snapshotTimeZone: snap.time_zone,
   };
 }
 
@@ -154,14 +168,61 @@ function fromPayload(p: CheckinPayload): CheckinValues {
   return { ...p };
 }
 
+/**
+ * What the phone needs to run the "Very low N days in a row" rule offline and ask 6a straight away
+ * (plan Q3, Ivana 17 Dec 2026): the [PROVISIONAL] rule values and the day ratings of her last
+ * check-ins (index into `dayRating`, nothing else). The server still evaluates the rule when the
+ * check-in syncs; the phone's check only makes sure 6a is not delayed until then.
+ */
+export interface OfflineSafety {
+  safetyRulesVersion: string;
+  veryLowStreak: { warning: string; dayRatingAtMost: number; length: number; streakCounts: 'checkins' | 'calendar_days'; askSafetyQuestion: boolean };
+  recent: { localDate: LocalDate; dayRating: number }[];
+}
+
+export interface TodayCheckin {
+  form: CheckinForm;
+  saved: CheckinAnswers | null;
+  /** The zone her days are counted in; the phone uses it for an offline check-in's date (plan Q6). */
+  dayTimeZone: string;
+  offlineSafety: OfflineSafety;
+}
+
+async function offlineSafety(deps: CheckinDeps, pid: string, key: Uint8Array, today: LocalDate): Promise<OfflineSafety> {
+  const s = deps.content.checkinSafetyRules;
+  const rows = await deps.vault
+    .selectFrom('checkin')
+    .select(['local_date', 'payload_enc'])
+    .where('pid', '=', pid)
+    .where('local_date', '<=', today)
+    .orderBy('local_date', 'desc')
+    .limit(s.veryLowStreak.length)
+    .execute();
+  return {
+    safetyRulesVersion: s.version,
+    veryLowStreak: {
+      warning: s.veryLowStreak.warning,
+      dayRatingAtMost: s.veryLowStreak.dayRatingAtMost,
+      length: s.veryLowStreak.length,
+      streakCounts: s.veryLowStreak.streakCounts,
+      askSafetyQuestion: s.veryLowStreak.askSafetyQuestion,
+    },
+    recent: rows
+      .map((r) => ({ localDate: r.local_date, dayRating: fromPayload(open(key, { table: 'checkin', pid }, r.payload_enc)).dayRating }))
+      .reverse(),
+  };
+}
+
 /** GET today's check-in: the questions, and her answers if she already checked in today. */
 export async function getTodayCheckin(
   deps: CheckinDeps,
   pid: string,
   timeZone: string,
-): Promise<{ form: CheckinForm; saved: CheckinAnswers | null }> {
-  const today = todayIn(timeZone, clock(deps));
+): Promise<TodayCheckin> {
+  if (!isTimeZone(timeZone)) throw new CheckinError('invalid_time_zone', 'Unknown time zone');
   const j = await loadJourney(deps, pid);
+  const zone = dayZone(deps, j.snapshotTimeZone, timeZone);
+  const today = todayIn(zone, clock(deps));
   const form = formFor(deps, j, today);
   const row = await deps.vault
     .selectFrom('checkin')
@@ -169,12 +230,13 @@ export async function getTodayCheckin(
     .where('pid', '=', pid)
     .where('local_date', '=', today)
     .executeTakeFirst();
-  if (!row) return { form, saved: null };
   const key = await deps.keyring.dataKey(pid);
+  const safety = await offlineSafety(deps, pid, key, today);
+  if (!row) return { form, saved: null, dayTimeZone: zone, offlineSafety: safety };
   const values = fromPayload(open(key, { table: 'checkin', pid }, row.payload_enc));
   const todaysCard = form.cardQuestion ? j.cardAnswers.find((a) => a.timing === form.cardQuestion!.timing && a.localDate === today) : undefined;
   const cardAnswer = todaysCard ? open(key, { table: 'card_answer', pid }, todaysCard.payload).answer : null;
-  return { form, saved: answersFromValues(values, form, deps.content.checkinRules, cardAnswer) };
+  return { form, saved: answersFromValues(values, form, deps.content.checkinRules, cardAnswer), dayTimeZone: zone, offlineSafety: safety };
 }
 
 function digest(value: unknown): string {
@@ -223,9 +285,11 @@ export async function saveCheckin(
   body: { clientId: string; timeZone: string; answers: CheckinAnswers },
 ): Promise<SaveResult> {
   const now = clock(deps);
-  const today = todayIn(body.timeZone, now);
-  if (localDate > today) throw new CheckinError('invalid_date', 'Date is in the future');
+  if (!isTimeZone(body.timeZone)) throw new CheckinError('invalid_time_zone', 'Unknown time zone');
   const j = await loadJourney(deps, pid);
+  const zone = dayZone(deps, j.snapshotTimeZone, body.timeZone);
+  const today = todayIn(zone, now);
+  if (localDate > today) throw new CheckinError('invalid_date', 'Date is in the future');
   const form = formFor(deps, j, localDate);
   let checked: ReturnType<typeof validateCheckin>;
   try {
@@ -256,7 +320,8 @@ export async function saveCheckin(
   const payload_enc = seal(key, { table: 'checkin', pid }, toPayload(values));
   const common = {
     day_number: form.dayNumber,
-    time_zone: body.timeZone,
+    time_zone: zone,
+    reported_time_zone: body.timeZone,
     topic: form.topic,
     step_id: j.stepId,
     content_version: checkinRules.version,
@@ -463,7 +528,8 @@ export async function reportUnusual(
   body: { report: UnusualReport; timeZone: string; fromCheckin: boolean },
 ): Promise<void> {
   const now = clock(deps);
-  const localDate = todayIn(body.timeZone, now);
+  const snap = await deps.vault.selectFrom('snapshot').select(['time_zone']).where('pid', '=', pid).executeTakeFirst();
+  const localDate = todayIn(dayZone(deps, snap?.time_zone, body.timeZone), now);
   try {
     await deps.keyring.dataKey(pid);
   } catch (err) {

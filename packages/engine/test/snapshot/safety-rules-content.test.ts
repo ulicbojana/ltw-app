@@ -46,6 +46,24 @@ describe('rules validation', () => {
     expect(() => parseSnapshotRules(rulesJson)).not.toThrow();
   });
 
+  it('rejects roles without the "none" id', () => {
+    const bad = structuredClone(rulesJson);
+    bad.roles.ids = ['work', 'children'];
+    expect(() => parseSnapshotRules(bad)).toThrow(/noneId/);
+  });
+
+  it('rejects a herWords answer order from weakest to strongest', () => {
+    const bad = structuredClone(rulesJson);
+    bad.herWords.answers = ['often', 'almostAlways'];
+    expect(() => parseSnapshotRules(bad)).toThrow(/strongest/);
+  });
+
+  it('rejects a tie order that misses a topic', () => {
+    const bad = structuredClone(rulesJson);
+    bad.framing.tieOrder = ['sleep', 'mood', 'focus'];
+    expect(() => parseSnapshotRules(bad)).toThrow(/framing.tieOrder/);
+  });
+
   it('rejects area word bands with a gap', () => {
     const bad = structuredClone(rulesJson);
     bad.areaWords[1]!.min = 7;

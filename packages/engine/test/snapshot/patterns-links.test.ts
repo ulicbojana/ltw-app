@@ -132,20 +132,29 @@ describe('4.4 links between areas', () => {
 describe('4.4 framed topic on screen 13', () => {
   it('frames the topic with the highest score', () => {
     const r = score(input({ m1: 'almostAlways', f1: 'often' }, { chosenTopic: 'focus' }));
-    expect(r.framedTopic).toEqual({ status: 'resolved', topic: 'mood' });
+    expect(r.framedTopic).toEqual({ status: 'resolved', topic: 'mood', by: 'highest_score' });
   });
 
   it('frames her own topic on a tie that includes it', () => {
     const r = score(input({ m1: 'often', b2: 'often' }, { chosenTopic: 'body' }));
-    expect(r.framedTopic).toEqual({ status: 'resolved', topic: 'body' });
+    expect(r.framedTopic).toEqual({ status: 'resolved', topic: 'body', by: 'her_topic' });
   });
 
   it('frames her own topic when all scores are 0', () => {
-    expect(score(input({}, { chosenTopic: 'mood' })).framedTopic).toEqual({ status: 'resolved', topic: 'mood' });
+    expect(score(input({}, { chosenTopic: 'mood' })).framedTopic).toEqual({ status: 'resolved', topic: 'mood', by: 'her_topic' });
   });
 
-  it('reports a tie that does not include her topic instead of guessing', () => {
+  // Ivana, 17 Dec 2026 (README question 1).
+  it('a tie without her topic: the topic with more Almost always answers', () => {
+    // Mood 3+3 = 6 (two Almost always), Body 2+2+2 = 6 (none).
+    const r = score(input({ m1: 'almostAlways', m2: 'almostAlways', b1: 'often', b2: 'often', b3: 'often' }, { chosenTopic: 'sleep' }));
+    expect(r.framedTopic).toEqual({ status: 'resolved', topic: 'mood', by: 'count_answer' });
+  });
+
+  it('a tie without her topic, same Almost always count: Sleep, Mood, Focus, Body', () => {
     const r = score(input({ m1: 'often', b2: 'often' }, { chosenTopic: 'sleep' }));
-    expect(r.framedTopic).toEqual({ status: 'unresolved_tie', topics: ['mood', 'body'] });
+    expect(r.framedTopic).toEqual({ status: 'resolved', topic: 'mood', by: 'tie_order' });
+    const r2 = score(input({ f1: 'almostAlways', b2: 'almostAlways' }, { chosenTopic: 'mood' }));
+    expect(r2.framedTopic).toEqual({ status: 'resolved', topic: 'focus', by: 'tie_order' });
   });
 });

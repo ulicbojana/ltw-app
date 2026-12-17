@@ -11,7 +11,11 @@ export interface ExitShownEvent {
   type: string;
 }
 
-/** Check-in saved (brief 11.1). "tried or not" is left out until Q4 decides what counts as answer content. */
+/**
+ * Check-in saved (brief 11.1). Plan Q4 (Ivana, 17 Dec 2026): analytics may carry the topic only;
+ * answers, reasons and cards stay in the vault and the team sees them only in aggregate reports.
+ * So "tried or not" is not sent.
+ */
 export interface CheckinCompletedEvent {
   name: 'checkin_completed';
   day: number;

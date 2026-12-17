@@ -90,7 +90,10 @@ export interface CheckinTable {
   pid: string;
   local_date: LocalDate;
   day_number: number;
+  /** The zone her day was counted in (`dayTimeZone` in the check-in rules). */
   time_zone: string;
+  /** The zone her phone reported when she checked in (plan Q6). */
+  reported_time_zone: string;
   topic: TopicId;
   step_id: string | null;
   content_version: string;
@@ -183,7 +186,7 @@ export const vaultColumns = {
   decision_log: ['id', 'pid', 'kind', 'local_date', 'day_number', 'content_version', 'chosen_card_id', 'fallback_used', 'details_enc', 'created_at'],
   step: ['id', 'pid', 'card_id', 'topic', 'version', 'status', 'start_local_date', 'end_local_date', 'content_version', 'decision_log_id', 'payload_enc', 'created_at', 'updated_at'],
   card_rejection: ['id', 'pid', 'card_id', 'kind', 'local_date', 'created_at'],
-  checkin: ['id', 'pid', 'local_date', 'day_number', 'time_zone', 'topic', 'step_id', 'content_version', 'client_id', 'payload_enc', 'created_at', 'updated_at'],
+  checkin: ['id', 'pid', 'local_date', 'day_number', 'time_zone', 'topic', 'step_id', 'content_version', 'client_id', 'payload_enc', 'created_at', 'updated_at', 'reported_time_zone'],
   card_answer: ['id', 'pid', 'step_id', 'timing', 'local_date', 'payload_enc', 'created_at'],
   review: ['id', 'pid', 'step_id', 'week_n', 'local_date', 'content_version', 'payload_enc', 'created_at'],
   pattern_event: ['id', 'pid', 'checkin_id', 'topic', 'local_date', 'with_offer', 'payload_enc', 'created_at'],

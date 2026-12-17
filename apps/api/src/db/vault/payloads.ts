@@ -11,7 +11,7 @@ import type { Answer, FramedTopic, SnapshotSafety, StatementId, TopicId } from '
 /** snapshot.payload_enc (brief 4, 10.3: answers, scores, pattern, links). */
 export interface SnapshotPayload {
   answers: Record<StatementId, Answer>;
-  /** Screen 9a role ids. The list of ids is README question 4. */
+  /** Screen 9a role ids (`roles.ids` in content/snapshot-rules.json). Kept so the step engine can use them later (not in v1). */
   roles: string[];
   /** Screen 9b ids; used only for the treatment note (brief 5.5). */
   treatments: string[];
@@ -21,14 +21,14 @@ export interface SnapshotPayload {
   fitsLife: { minutes: number | null; energy: string | null; quietPlace: boolean | null };
   topicScores: Record<TopicId, number>;
   areaWords: Record<TopicId, string>;
-  /** Order is README question 2. */
+  /** At most three, ordered by the rules (`herWords`). */
   herWords: StatementId[];
   unanswered: StatementId[];
   pattern: string;
   links: string[];
-  /** A tie without her topic is README question 1, kept as `unresolved_tie`. */
+  /** Screen 13 framing and the rule that decided it. */
   framedTopic: FramedTopic;
-  /** Pattern/links when personalisation stops: README question 3. */
+  /** Safety flags from the Snapshot rules (brief 8.2). */
   safety: SnapshotSafety;
   /** Cards rejected before saving ("I've tried this before", "Not for me right now"). */
   rejectedBeforeSave: { cardId: string; kind: 'tried_before' | 'not_for_me' }[];

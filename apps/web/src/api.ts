@@ -75,7 +75,12 @@ export interface EntryResponse {
 
 export interface ChecksResponse {
   stored: false;
-  safety: { safetyRulesVersion: string; showSafetyQuestion: boolean | null };
+  safety: {
+    safetyRulesVersion: string;
+    showSafetyQuestion: boolean | null;
+    /** [PROVISIONAL] What "Close" on the crisis screen leads to after 6a "Yes". */
+    onCloseAfterYes: 'calm_end' | 'result_without_step';
+  };
   rulesVersion: string;
   askQuietPlace: boolean | null;
 }
@@ -162,9 +167,20 @@ export interface CheckinAnswers {
   unusualReport?: UnusualReport | null;
 }
 
+/** The one rule the phone runs itself, offline (plan Q3): "Very low" N days in a row → 6a. */
+export interface OfflineSafety {
+  safetyRulesVersion: string;
+  veryLowStreak: { warning: string; dayRatingAtMost: number; length: number; streakCounts: 'checkins' | 'calendar_days'; askSafetyQuestion: boolean };
+  /** Her last check-ins: date and day rating (index into the form's dayRating list). */
+  recent: { localDate: string; dayRating: number }[];
+}
+
 export interface CheckinToday {
   form: CheckinForm;
   saved: CheckinAnswers | null;
+  /** The zone her days are counted in (plan Q6). */
+  dayTimeZone: string;
+  offlineSafety: OfflineSafety;
 }
 
 export interface CheckinSaveBody {
