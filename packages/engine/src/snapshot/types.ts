@@ -42,8 +42,18 @@ export interface SnapshotRules {
   answerPoints: Record<ScaleAnswer, number>;
   preferNotToSay: { allowedFor: StatementId[]; points: number };
   areaWords: AreaWordBand[];
-  herWordsMinAnswer: ScaleAnswer;
-  roles: { noneId: string };
+  /** "Her words" on the result (brief 4.2; order and cap: Ivana, 17 Dec 2026). */
+  herWords: {
+    max: number;
+    /** Answers that count, strongest first; this is also the first sort key. */
+    answers: ScaleAnswer[];
+    /** Topic order after her chosen topic, for ties. */
+    tieOrder: TopicId[];
+  };
+  /** Screen 13 tie-break when the tie does not include her topic (Ivana, 17 Dec 2026). */
+  framing: { countAnswer: ScaleAnswer; tieOrder: TopicId[] };
+  /** Screen 9a: allowed role ids; `noneId` ("None of these") excludes the others. */
+  roles: { ids: string[]; noneId: string };
   patterns: RuleEntry[];
   maxLinks: number;
   links: RuleEntry[];
@@ -60,7 +70,17 @@ export interface SnapshotSafetyRules {
     showSafetyQuestion: Condition;
     stopPersonalisation: Condition;
   };
+  /** [PROVISIONAL] What follows "Close" on the crisis screen after 6a "Yes". */
+  afterSafetyYes: { onClose: AfterSafetyYesClose };
 }
+
+/**
+ * `calm_end`: the Snapshot ends on a calm screen with a Support link, nothing else; she resumes
+ * later where she stopped and 6a is asked again if it still applies. `result_without_step`: the
+ * Snapshot goes on and the result shows without a step.
+ */
+export type AfterSafetyYesClose = 'calm_end' | 'result_without_step';
+export const AFTER_SAFETY_YES_CLOSE: readonly AfterSafetyYesClose[] = ['calm_end', 'result_without_step'];
 
 export interface SnapshotInput {
   /** Topic she chose on screen 4 ("What's hardest"). */
@@ -72,12 +92,14 @@ export interface SnapshotInput {
 }
 
 /**
- * Screen 13 framing. A tie between top topics that does not include her own topic
- * is not covered by the brief, so it is returned as unresolved instead of guessed.
+ * Screen 13 framing. Always resolved. `by` says which rule decided it, so the choice can be
+ * explained: the highest score, her own topic on a tie, more "Almost always" answers, or the fixed order.
  */
-export type FramedTopic =
-  | { status: 'resolved'; topic: TopicId }
-  | { status: 'unresolved_tie'; topics: TopicId[] };
+export interface FramedTopic {
+  status: 'resolved';
+  topic: TopicId;
+  by: 'highest_score' | 'her_topic' | 'count_answer' | 'tie_order';
+}
 
 export interface SnapshotSafety {
   safetyRulesVersion: string;
@@ -96,7 +118,7 @@ export interface SnapshotResult {
   topicScores: Record<TopicId, number>;
   /** Resource keys for the word for each area. */
   areaWords: Record<TopicId, string>;
-  /** Statements answered Often or Almost always, in the order she saw them. */
+  /** At most `herWords.max` statements: Almost always first, then Often; ties by her topic, tieOrder, statement order. */
   herWords: StatementId[];
   /** Statements marked unanswered ("Prefer not to say"). */
   unanswered: StatementId[];

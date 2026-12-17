@@ -82,7 +82,11 @@ function fakeApi(over: Partial<Api> = {}): Api & { calls: string[] } {
       const m3 = b.answers.m3;
       return {
         stored: false as const,
-        safety: { safetyRulesVersion: 's', showSafetyQuestion: m3 === undefined ? null : m3 === 'often' || m3 === 'almostAlways' },
+        safety: {
+          safetyRulesVersion: 's',
+          showSafetyQuestion: m3 === undefined ? null : m3 === 'often' || m3 === 'almostAlways',
+          onCloseAfterYes: 'calm_end' as const,
+        },
         rulesVersion: 'r',
         askQuietPlace: b.answers.s2 === undefined ? null : true,
       };
@@ -233,8 +237,70 @@ describe('entry and exits (brief 8.1, CLAUDE.md rule 9)', () => {
 });
 
 describe('Snapshot journey', () => {
-  it('asks 6a after Mood, opens the crisis screen on "Yes", then shows the result with safety first', async () => {
+  it('6a "Yes" with the calm end: crisis screen, then a calm screen with Support only; coming back asks 6a again', async () => {
     const api = fakeApi();
+    render(<App api={api} storage={localStorage} />);
+    await throughConsentAndSafetyCheck(localStorage);
+    tick(t('snapshot.topics.mood'));
+    cont();
+    answerTopic('often');
+    cont();
+    await waitFor(() => expect(heading()).toBe(t('safetyQuestion.title')));
+    tick(t('safetyQuestion.options.yes'));
+    cont();
+    await waitFor(() => expect(heading()).toBe(t('crisis.title')));
+    expect(document.querySelectorAll('a[href^="tel:"]').length).toBeGreaterThan(0);
+    click(t('crisis.close'));
+    await waitFor(() => expect(heading()).toBe(t('calmEnd.title')));
+    // Nothing else: no continue, no result, no step, no offer.
+    expect(screen.queryByText(t('common.continue'))).toBeNull();
+    expect(api.score).not.toHaveBeenCalled();
+    expect(screen.getByText(t('calmEnd.supportLink'))).toBeTruthy();
+    // Her answers stay on the phone, on 6a, without the "Yes".
+    const saved = JSON.parse(localStorage.getItem(DRAFT_KEY)!) as SnapshotDraft;
+    expect(saved.screen).toBe('safetyQuestion');
+    expect(saved.safetyAnswer).toBeUndefined();
+    expect(saved.answers.m3).toBe('often');
+
+    // She comes back: the server is asked again and 6a still applies.
+    cleanup();
+    const checksBefore = (api.checks as ReturnType<typeof vi.fn>).mock.calls.length;
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect((api.checks as ReturnType<typeof vi.fn>).mock.calls.length).toBe(checksBefore + 1));
+    expect(heading()).toBe(t('safetyQuestion.title'));
+    tick(t('safetyQuestion.options.no'));
+    cont();
+    await waitFor(() => expect(heading()).toBe(t('snapshot.topics.sleep')));
+  });
+
+  it('coming back after the calm end skips 6a when it no longer applies', async () => {
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        ...emptyDraft(),
+        screen: 'safetyQuestion',
+        history: ['welcome', 'consent', 'safetyCheck', 'topic', 'statements:mood'],
+        consentHealth: true,
+        age: 47,
+        safetyNone: true,
+        chosenTopic: 'mood',
+        answers: { m1: 'never', m2: 'never', m3: 'sometimes', m4: 'never' },
+        showSafetyQuestion: true,
+        recheckSafety: true,
+      } satisfies SnapshotDraft),
+    );
+    render(<App api={fakeApi()} storage={localStorage} />);
+    await waitFor(() => expect(heading()).toBe(t('snapshot.topics.sleep')));
+  });
+
+  it('asks 6a after Mood, opens the crisis screen on "Yes", then shows the result with safety first (result without step setting)', async () => {
+    const base = fakeApi();
+    const api = fakeApi({
+      checks: vi.fn(async (b: Parameters<Api['checks']>[0]) => {
+        const r = await base.checks(b);
+        return { ...r, safety: { ...r.safety, onCloseAfterYes: 'result_without_step' as const } };
+      }),
+    });
     render(<App api={api} storage={localStorage} />);
     await throughConsentAndSafetyCheck(localStorage);
 

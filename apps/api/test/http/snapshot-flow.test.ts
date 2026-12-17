@@ -70,6 +70,8 @@ describe('POST /v1/snapshot/checks (brief 8.2, 4.5)', () => {
     expect(json.stored).toBe(false);
     expect(json.safety.showSafetyQuestion).toBe(true);
     expect(json.safety.safetyRulesVersion).toBe(content.snapshotSafetyRules.version);
+    // [PROVISIONAL] what Close leads to after "Yes" comes from the server, so it changes without a release.
+    expect(json.safety.onCloseAfterYes).toBe('calm_end');
   });
 
   it('returns null while the answers do not decide it', async () => {

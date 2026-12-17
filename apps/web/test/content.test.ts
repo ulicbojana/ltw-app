@@ -36,6 +36,8 @@ describe('copy covers every id', () => {
 
   it('the 9a "None of these" option uses the rules id', () => {
     expect(optionIds('aboutYou.roles.options')).toContain(snapshotRules.roles.noneId);
+    // Screen 9a shows exactly the role ids the engine accepts (Ivana, 17 Dec 2026).
+    expect([...optionIds('aboutYou.roles.options')].sort()).toEqual([...snapshotRules.roles.ids].sort());
   });
 
   it('items without an outcome exist on screen 10', () => {

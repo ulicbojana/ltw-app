@@ -6,12 +6,14 @@ import {
   EntryRulesError,
   parseEntryRules,
   parseSnapshotRules,
+  parseSnapshotSafetyRules,
   RulesError,
   snapshotChecks,
   SnapshotInputError,
 } from '../../src/snapshot/index.js';
 import { rules, safetyRules } from './helpers.js';
 import rulesJson from '../../../../content/snapshot-rules.json';
+import safetyJson from '../../../../content/safety-snapshot.json';
 
 const mood = (m3: string, m4: string) => ({ m1: 'never', m2: 'never', m3, m4 }) as never;
 
@@ -36,6 +38,22 @@ describe('snapshotChecks: screen 6a (brief 8.2)', () => {
     expect(() => snapshotChecks({ chosenTopic: 'sleep', answers: { x9: 'never' } as never }, rules, safetyRules)).toThrow(SnapshotInputError);
     expect(() => snapshotChecks({ chosenTopic: 'sleep', answers: { m3: 'preferNotToSay' } as never }, rules, safetyRules)).toThrow(SnapshotInputError);
     expect(() => snapshotChecks({ chosenTopic: 'nope' as never, answers: {} }, rules, safetyRules)).toThrow(SnapshotInputError);
+  });
+});
+
+describe('snapshotChecks: after 6a "Yes" and Close [PROVISIONAL setting]', () => {
+  it('sends the setting with the 6a decision (calm end, Ivana 17 Dec 2026)', () => {
+    const r = snapshotChecks({ chosenTopic: 'mood', answers: mood('often', 'never') }, rules, safetyRules);
+    expect(r.safety.onCloseAfterYes).toBe('calm_end');
+  });
+
+  it('is read from data: the safety reviewer can switch to the result without a step', () => {
+    const edited = parseSnapshotSafetyRules({ ...safetyJson, afterSafetyYes: { onClose: 'result_without_step' } }, rules);
+    expect(snapshotChecks({ chosenTopic: 'mood', answers: mood('often', 'never') }, rules, edited).safety.onCloseAfterYes).toBe('result_without_step');
+  });
+
+  it('refuses an unknown value', () => {
+    expect(() => parseSnapshotSafetyRules({ ...safetyJson, afterSafetyYes: { onClose: 'show_offer' } }, rules)).toThrow(RulesError);
   });
 });
 

@@ -75,7 +75,12 @@ export interface EntryResponse {
 
 export interface ChecksResponse {
   stored: false;
-  safety: { safetyRulesVersion: string; showSafetyQuestion: boolean | null };
+  safety: {
+    safetyRulesVersion: string;
+    showSafetyQuestion: boolean | null;
+    /** [PROVISIONAL] What "Close" on the crisis screen leads to after 6a "Yes". */
+    onCloseAfterYes: 'calm_end' | 'result_without_step';
+  };
   rulesVersion: string;
   askQuietPlace: boolean | null;
 }

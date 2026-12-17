@@ -15,7 +15,7 @@ import { AfterCheckinScreen, answersToSend, checkinComplete, CheckinScreen, Unus
 import { browserPush, type PushClient } from './push.js';
 import { track } from './analytics.js';
 import { t } from './copy.js';
-import { canContinue, emptyDraft, goBack, goForward, looksLikeEmail, topicOfScreen } from './flow.js';
+import { canContinue, emptyDraft, goBack, goForward, looksLikeEmail, nextScreen, topicOfScreen } from './flow.js';
 import { clearDraft, loadDraft, saveDraft } from './storage.js';
 import {
   clearPending,
@@ -72,6 +72,8 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ScoreResponse | null>(null);
+  /** The calm screen after 6a "Yes" and Close (memory only: coming back resumes the Snapshot). */
+  const [calmEnd, setCalmEnd] = useState(false);
   const [auth, setAuth] = useState<AuthView>(() =>
     signInTokenFromHash(location.hash) || isMarkedSignedIn(storage) ? { view: 'verifying' } : { view: 'none' },
   );
@@ -452,11 +454,20 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
         });
       case 'safetyQuestion':
         if (draft.safetyAnswer === 'yes') {
+          track({ name: 'safety_route', screen: 'crisis' });
+          if (draft.onCloseAfterYes !== 'result_without_step') {
+            // [PROVISIONAL] calm end (Ivana, 17 Dec 2026): crisis screen, then a calm screen with
+            // Support and nothing else. The answers stay on the phone at 6a; when she comes back,
+            // 6a is asked again if it still applies. Unknown setting: the calm end (the cautious one).
+            setDraft({ ...draft, safetyAnswer: undefined, recheckSafety: true });
+            setCalmEnd(true);
+            return openOverlay('crisis');
+          }
           // Crisis screen first; personalisation stops for this session (brief 8.2).
           forward({ ...draft, personalisationStoppedThisSession: true });
           return openOverlay('crisis');
         }
-        return forward(draft);
+        return forward({ ...draft, recheckSafety: false });
       case 'tried':
         return withServer(async () => {
           const r = await api.checks({ chosenTopic: draft.chosenTopic!, answers: draft.answers });
@@ -473,11 +484,32 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
         const r = await api.checks({ chosenTopic: draft.chosenTopic!, answers: draft.answers });
         const show = r.safety.showSafetyQuestion;
         if (show === null) throw new ApiError('server', '6a undecided');
-        forward({ ...draft, showSafetyQuestion: show, safetyAnswer: show ? draft.safetyAnswer : undefined });
+        forward({
+          ...draft,
+          showSafetyQuestion: show,
+          onCloseAfterYes: r.safety.onCloseAfterYes,
+          safetyAnswer: show ? draft.safetyAnswer : undefined,
+        });
       });
     }
     forward(draft);
   };
+
+  // Back after the calm end: ask the server again whether 6a still applies (Ivana, 17 Dec 2026).
+  // Until it answers (or while offline) she sees 6a, the cautious screen.
+  const recheckSafety = () =>
+    withServer(async () => {
+      const r = await api.checks({ chosenTopic: draft.chosenTopic!, answers: draft.answers });
+      const show = r.safety.showSafetyQuestion;
+      if (show === null) throw new ApiError('server', '6a undecided');
+      const d = { ...draft, recheckSafety: false, showSafetyQuestion: show, onCloseAfterYes: r.safety.onCloseAfterYes };
+      if (show) return setDraft(d);
+      // No longer applies: the screen that follows 6a, as if 6a had not been shown.
+      setDraft({ ...d, screen: nextScreen({ ...d, showSafetyQuestion: true }), safetyAnswer: undefined });
+    });
+  useEffect(() => {
+    if (draft.screen === 'safetyQuestion' && draft.recheckSafety && !calmEnd && !overlay) void recheckSafety();
+  }, [draft.screen, draft.recheckSafety, calmEnd, overlay]);
 
   // Result: compute on the server, nothing stored (brief 9.4).
   const loadResult = () =>
@@ -503,6 +535,19 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
     return (
       <Layout title={t(`${overlay}.title`)} screenKey={overlay} onBack={close}>
         {overlay === 'support' ? <Support /> : <p>{t(`${overlay}.body`)}</p>}
+      </Layout>
+    );
+  }
+
+  if (calmEnd) {
+    return (
+      <Layout title={t('calmEnd.title')} screenKey="calmEnd">
+        <p>{t('calmEnd.body')}</p>
+        <p>
+          <button type="button" class="link-button" onClick={() => openOverlay('support')}>
+            {t('calmEnd.supportLink')}
+          </button>
+        </p>
       </Layout>
     );
   }
