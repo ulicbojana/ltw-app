@@ -9,10 +9,23 @@
  *
  * Every key starts with `ltw.`, so an exit or sign-out clean-up removes them (CLAUDE.md rule 9).
  */
-import type { CheckinForm, CheckinSaveBody } from './api.js';
+import type { CheckinForm, CheckinSaveBody, CheckinToday, OfflineSafety } from './api.js';
+// The same pure function the server runs (plan Q3: the phone checks this one rule itself, offline).
+import { veryLowStreakFires } from '../../../packages/engine/src/checkin/streak.js';
 
 export const OUTBOX_KEY = 'ltw.checkinOutbox.v1';
-export const FORM_KEY = 'ltw.checkinForm.v1';
+export const FORM_KEY = 'ltw.checkinForm.v2';
+/** 6a answers given offline, sent after their check-in syncs. */
+export const SAFETY_OUTBOX_KEY = 'ltw.safetyAnswerOutbox.v1';
+
+export type SafetyAnswer = 'yes' | 'no' | 'prefer_not_to_say';
+
+/** What is kept for an offline check-in: the form, the zone days are counted in, the offline safety rule. */
+export interface CachedCheckin {
+  form: CheckinForm;
+  dayTimeZone: string;
+  offlineSafety: OfflineSafety;
+}
 
 export type Outbox = Record<string, CheckinSaveBody>;
 
@@ -55,8 +68,12 @@ export function removeQueued(storage: Storage, localDate: string, clientId: stri
   } else write(storage, OUTBOX_KEY, box);
 }
 
-export function cacheForm(storage: Storage, form: CheckinForm): void {
-  write(storage, FORM_KEY, form);
+export function cacheForm(storage: Storage, today: Pick<CheckinToday, 'form' | 'dayTimeZone' | 'offlineSafety'>): void {
+  write(storage, FORM_KEY, { form: today.form, dayTimeZone: today.dayTimeZone, offlineSafety: today.offlineSafety } satisfies CachedCheckin);
+}
+
+export function loadCached(storage: Storage): CachedCheckin | undefined {
+  return read<CachedCheckin>(storage, FORM_KEY);
 }
 
 /**
@@ -65,9 +82,55 @@ export function cacheForm(storage: Storage, form: CheckinForm): void {
  * decides the day number when it arrives.
  */
 export function cachedFormFor(storage: Storage, localDate: string): CheckinForm | undefined {
-  const form = read<CheckinForm>(storage, FORM_KEY);
+  const form = loadCached(storage)?.form;
   if (!form) return undefined;
   return form.localDate === localDate ? form : { ...form, localDate, cardQuestion: null };
+}
+
+/**
+ * Remembers this check-in's day rating, so the offline rule sees it next time. Keeps only as
+ * many as the rule needs (date and rating, nothing else).
+ */
+export function rememberDayRating(storage: Storage, localDate: string, dayRatingId: string): void {
+  const cached = loadCached(storage);
+  if (!cached) return;
+  const dayRating = cached.form.dayRating.indexOf(dayRatingId);
+  if (dayRating < 0) return;
+  const recent = [...cached.offlineSafety.recent.filter((c) => c.localDate !== localDate), { localDate, dayRating }]
+    .sort((a, b) => (a.localDate < b.localDate ? -1 : 1))
+    .slice(-cached.offlineSafety.veryLowStreak.length);
+  write(storage, FORM_KEY, { ...cached, offlineSafety: { ...cached.offlineSafety, recent } });
+}
+
+/**
+ * Plan Q3 (Ivana, 17 Dec 2026): a check-in saved without internet that makes "Very low" N days in
+ * a row asks 6a at once, from the check-ins kept on the phone. Call after rememberDayRating.
+ */
+export function offlineSafetyQuestionDue(storage: Storage, localDate: string): boolean {
+  const s = loadCached(storage)?.offlineSafety;
+  if (!s || !s.veryLowStreak.askSafetyQuestion) return false;
+  if (loadSafetyAnswers(storage)[localDate]) return false; // Already answered for that day.
+  return veryLowStreakFires(s.recent, localDate, s.veryLowStreak).fired;
+}
+
+export function loadSafetyAnswers(storage: Storage): Record<string, SafetyAnswer> {
+  return read<Record<string, SafetyAnswer>>(storage, SAFETY_OUTBOX_KEY) ?? {};
+}
+
+export function queueSafetyAnswer(storage: Storage, localDate: string, answer: SafetyAnswer): void {
+  write(storage, SAFETY_OUTBOX_KEY, { ...loadSafetyAnswers(storage), [localDate]: answer });
+}
+
+export function removeSafetyAnswer(storage: Storage, localDate: string): void {
+  const box = loadSafetyAnswers(storage);
+  delete box[localDate];
+  if (Object.keys(box).length === 0) {
+    try {
+      storage.removeItem(SAFETY_OUTBOX_KEY);
+    } catch {
+      // Nothing to remove.
+    }
+  } else write(storage, SAFETY_OUTBOX_KEY, box);
 }
 
 /** Her calendar date on this phone, 'YYYY-MM-DD'. */
@@ -76,6 +139,21 @@ export function phoneLocalDate(now: Date = new Date()): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+/**
+ * Her calendar date in the zone her days are counted in (plan Q6: the Snapshot's zone), so an
+ * offline check-in gets the same date the server would give it. Falls back to the phone's date.
+ */
+export function localDateIn(timeZone: string | undefined, now: Date = new Date()): string {
+  if (!timeZone) return phoneLocalDate(now);
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value;
+    return `${get('year')}-${get('month')}-${get('day')}`;
+  } catch {
+    return phoneLocalDate(now);
+  }
 }
 
 export function newClientId(): string {

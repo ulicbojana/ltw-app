@@ -47,6 +47,7 @@ async function insertCheckin(pid: string, key: Uint8Array, localDate: string, da
       local_date: localDate,
       day_number: dayNumber,
       time_zone: 'Asia/Manila',
+      reported_time_zone: 'Asia/Manila',
       topic: 'sleep',
       content_version: 'rules-2027-01',
       client_id: uuid(),
@@ -208,7 +209,7 @@ describe('steps, card answers, patterns', () => {
       db
         .insertInto('checkin')
         .values({
-          id: uuid(), pid, local_date: '2027-02-01', day_number: 1, time_zone: 'UTC', topic: 'energy' as never,
+          id: uuid(), pid, local_date: '2027-02-01', day_number: 1, time_zone: 'UTC', reported_time_zone: 'UTC', topic: 'energy' as never,
           content_version: 'v', client_id: uuid(), payload_enc: seal(key, { table: 'checkin', pid }, checkinPayload),
         })
         .execute(),

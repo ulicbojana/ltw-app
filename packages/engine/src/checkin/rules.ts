@@ -87,6 +87,9 @@ export function parseCheckinRules(raw: unknown): CheckinRules {
   const cq = raw.cardQuestion;
   if (!isObject(cq) || !isObject(cq.offsetDays)) fail('cardQuestion needs offsetDays');
 
+  const dtz = raw.dayTimeZone;
+  if (!isObject(dtz) || (dtz.value !== 'snapshot' && dtz.value !== 'phone')) fail('dayTimeZone.value must be "snapshot" or "phone"');
+
   const pattern = raw.pattern;
   const mm = raw.membershipMessage;
   if (!isObject(pattern) || !isObject(mm)) fail('pattern and membershipMessage must be objects');
@@ -94,6 +97,7 @@ export function parseCheckinRules(raw: unknown): CheckinRules {
   return {
     version: str(raw.version, 'version'),
     date: str(raw.date, 'date'),
+    dayTimeZone: dtz.value,
     dayRating: ids(raw.dayRating, 'dayRating', { length: 5 }),
     tried,
     barrierWhenTried,

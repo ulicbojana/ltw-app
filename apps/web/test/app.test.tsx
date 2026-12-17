@@ -68,6 +68,14 @@ const score: ScoreResponse = {
   links: ['not_yourself_and_doubting'],
 };
 
+function offlineSafety(recent: { localDate: string; dayRating: number }[] = []) {
+  return {
+    safetyRulesVersion: 'safety-checkin-test',
+    veryLowStreak: { warning: 'very_low_streak', dayRatingAtMost: 0, length: 3, streakCounts: 'checkins' as const, askSafetyQuestion: true },
+    recent,
+  };
+}
+
 function fakeApi(over: Partial<Api> = {}): Api & { calls: string[] } {
   const calls: string[] = [];
   return {
@@ -137,7 +145,7 @@ function fakeApi(over: Partial<Api> = {}): Api & { calls: string[] } {
     }),
     checkinToday: vi.fn(async () => {
       calls.push('checkinToday');
-      return { form: sleepForm, saved: null };
+      return { form: sleepForm, saved: null, dayTimeZone: 'Asia/Manila', offlineSafety: offlineSafety() };
     }),
     saveCheckin: vi.fn(async (_t: string, localDate: string) => {
       calls.push('saveCheckin');
@@ -790,9 +798,93 @@ describe('daily check-in (screens 19-21; brief 6.1, 8.3, 8.4)', () => {
     expect(api.saveCheckin).toHaveBeenCalledTimes(2);
   });
 
+  it('offline, third "Very low" in a row: the phone asks 6a at once; the answer follows the check-in (plan Q3)', async () => {
+    let online = true;
+    const api = fakeApi({
+      checkinToday: vi.fn(async () => {
+        if (!online) throw new ApiError('offline', 'network');
+        return {
+          form: sleepForm,
+          saved: null,
+          dayTimeZone: 'Asia/Manila',
+          offlineSafety: offlineSafety([
+            { localDate: '2027-01-31', dayRating: 0 },
+            { localDate: '2027-02-01', dayRating: 0 },
+          ]),
+        };
+      }),
+      saveCheckin: vi.fn(async (_t: string, localDate: string) => {
+        if (!online) throw new ApiError('offline', 'network');
+        return {
+          stored: true as const,
+          localDate,
+          dayNumber: 2,
+          edited: false,
+          after: { safety: { askSafetyQuestion: true, warnings: ['very_low_streak'] }, pattern: null, offer: false },
+        };
+      }),
+    });
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.title')));
+    online = false;
+    fillSleep();
+    tick(t('checkin.dayRating.options.very_low'));
+    click(t('checkin.save'));
+    // No internet, yet the warning and 6a come straight away.
+    await waitFor(() => expect(screen.getByText(t('checkin.warnings.very_low_streak'))).toBeTruthy());
+    expect(screen.getByText(t('safetyQuestion.question'))).toBeTruthy();
+    tick(t('safetyQuestion.options.yes'));
+    cont();
+    // The crisis screen opens offline, with the built-in numbers.
+    await waitFor(() => expect(heading()).toBe(t('crisis.title')));
+    expect(document.querySelectorAll('a[href^="tel:"]').length).toBeGreaterThan(0);
+    expect(api.safetyQuestion).not.toHaveBeenCalled();
+
+    // Back online: the check-in syncs first, then her answer; 6a is not asked a second time.
+    online = true;
+    dispatchEvent(new Event('online'));
+    await waitFor(() => expect(api.safetyQuestion).toHaveBeenCalledWith('access-2', '2027-02-02', 'yes'));
+    const save = api.saveCheckin as ReturnType<typeof vi.fn>;
+    const lastSave = save.mock.invocationCallOrder[save.mock.invocationCallOrder.length - 1]!;
+    expect(lastSave).toBeLessThan((api.safetyQuestion as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!);
+    await waitFor(() => expect(localStorage.getItem(OUTBOX_KEY)).toBeNull());
+    expect(localStorage.getItem('ltw.safetyAnswerOutbox.v1')).toBeNull();
+  });
+
+  it('offline, a "Very low" that is not the third in a row asks nothing extra', async () => {
+    let online = true;
+    const api = fakeApi({
+      checkinToday: vi.fn(async () => ({
+        form: sleepForm,
+        saved: null,
+        dayTimeZone: 'Asia/Manila',
+        offlineSafety: offlineSafety([{ localDate: '2027-02-01', dayRating: 0 }]),
+      })),
+      saveCheckin: vi.fn(async () => {
+        if (!online) throw new ApiError('offline', 'network');
+        throw new Error('not reached');
+      }),
+    });
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.title')));
+    online = false;
+    fillSleep();
+    tick(t('checkin.dayRating.options.very_low'));
+    click(t('checkin.save'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.queued.title')));
+    expect(screen.queryByText(t('safetyQuestion.question'))).toBeNull();
+  });
+
   it('a second check-in the same day opens with her answers', async () => {
     const api = fakeApi({
-      checkinToday: vi.fn(async () => ({ form: sleepForm, saved: { dayRating: 'good', tried: 'no', barrier: 'time', topicAnswer: 'ok', wakings: 'no' } })),
+      checkinToday: vi.fn(async () => ({
+        form: sleepForm,
+        saved: { dayRating: 'good', tried: 'no', barrier: 'time', topicAnswer: 'ok', wakings: 'no' },
+        dayTimeZone: 'Asia/Manila',
+        offlineSafety: offlineSafety(),
+      })),
     });
     await signedInAccount(api);
     click(t('checkin.open'));

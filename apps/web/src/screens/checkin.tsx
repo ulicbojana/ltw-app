@@ -185,14 +185,27 @@ export function AfterCheckinScreen(props: {
   after: AfterCheckin | null;
   /** 6a still to answer before anything else shows. */
   safetyPending: boolean;
+  /** Offline: the warning the phone's own check found (plan Q3). */
+  offlineWarning?: string | undefined;
   onSafetyAnswer: (a: 'yes' | 'no' | 'prefer_not_to_say') => void;
   busy: boolean;
   error: string | null;
   onDone: () => void;
 }) {
   const { after } = props;
+  if (!after && props.safetyPending) {
+    // Offline, and the phone found "Very low" N days in a row (plan Q3): warning and 6a now.
+    return (
+      <>
+        <p>{t('checkin.queued.body')}</p>
+        <WarningList warnings={props.offlineWarning ? [props.offlineWarning] : []} />
+        <SafetyAgain busy={props.busy} onAnswer={props.onSafetyAnswer} />
+        <ErrorNote message={props.error} />
+      </>
+    );
+  }
   if (!after) {
-    // Saved on the phone only (offline). The server's answer arrives on sync (plan Q3).
+    // Saved on the phone only (offline). Any other message from the server arrives on sync.
     return (
       <>
         <p>{t('checkin.queued.body')}</p>

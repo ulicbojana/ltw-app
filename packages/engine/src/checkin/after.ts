@@ -1,4 +1,5 @@
-import { addDays, daysBetween, type LocalDate } from './dates.js';
+import { veryLowStreakFires } from './streak.js';
+import { addDays, type LocalDate } from './dates.js';
 import type {
   AfterCheckinInput,
   AfterCheckinResult,
@@ -23,21 +24,10 @@ function inWindow(history: CheckinRecord[], today: LocalDate, days: number): Che
   return history.filter((c) => c.localDate >= from && c.localDate <= today);
 }
 
-function byDate(a: CheckinRecord, b: CheckinRecord): number {
-  return a.localDate < b.localDate ? -1 : a.localDate > b.localDate ? 1 : 0;
-}
-
 /** "Very low" N days in a row (brief 8.3). What "in a row" counts is a setting (README question 23). */
 function veryLowStreak(input: AfterCheckinInput, safety: CheckinSafetyRules): { dates: LocalDate[]; fired: boolean } {
-  const rule = safety.veryLowStreak;
-  const past = input.history.filter((c) => c.localDate <= input.today).sort(byDate);
-  const last = past.slice(-rule.length);
-  const dates = last.map((c) => c.localDate);
-  if (last.length < rule.length || last[last.length - 1]!.localDate !== input.today) return { dates, fired: false };
-  const allLow = last.every((c) => c.values.dayRating <= rule.dayRatingAtMost);
-  const consecutive =
-    rule.streakCounts === 'checkins' || last.every((c, i) => i === 0 || daysBetween(last[i - 1]!.localDate, c.localDate) === 1);
-  return { dates, fired: allLow && consecutive };
+  const checkins = input.history.map((c) => ({ localDate: c.localDate, dayRating: c.values.dayRating }));
+  return veryLowStreakFires(checkins, input.today, safety.veryLowStreak);
 }
 
 export function evaluateAfterCheckin(
