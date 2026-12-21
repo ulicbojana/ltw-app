@@ -4,13 +4,9 @@
  * are made by the API and arrive here as fields on the draft.
  */
 import { optionIds } from './copy.js';
-import { PREFER_NOT_TO_SAY_FOR, ROLE_NONE_ID, STATEMENTS, topicOrder } from './rules.js';
-import type { ScreenId, SnapshotDraft, TopicId } from './types.js';
-
-/** Screen 10 items with no outcome question (brief 4.5). */
-export const TRIED_WITHOUT_OUTCOME: readonly string[] = ['talked_doctor', 'supplements', 'something_else'];
-/** Screen 9b: "None of these" and "Prefer not to say" are exclusive (brief 4.5). */
-export const MEDICINES_EXCLUSIVE: readonly string[] = ['none', 'prefer_not_to_say'];
+import { PREFER_NOT_TO_SAY_FOR, ROLE_NONE_ID, STATEMENTS, topicOrder, TRIED_WITHOUT_OUTCOME } from './rules.js';
+import type { SnapshotSaveBody } from './api.js';
+import type { ScoreResponse, ScreenId, SnapshotDraft, TopicId } from './types.js';
 
 export function emptyDraft(): SnapshotDraft {
   return {
@@ -104,9 +100,34 @@ export function answerOptions(statement: string): string[] {
   return PREFER_NOT_TO_SAY_FOR.includes(statement) ? [...scale, 'preferNotToSay'] : scale;
 }
 
-/** Body for POST /v1/snapshot/score. Only what the engine needs; 9b, 10, 11 stay on the phone. */
+/** Body for POST /v1/snapshot/score. Only what the engine needs; 9b, 10, 11 are sent on saving (16). */
 export function scoreRequest(d: SnapshotDraft) {
   return { chosenTopic: d.chosenTopic!, answers: d.answers, roles: d.roles };
+}
+
+/**
+ * Keeps the decision record that came with the result (plan Q2). The same result shown again keeps
+ * the first record, because day 1 is the day she completed the Snapshot, not the day she looked at
+ * it again. Changed answers or rules bring a new one.
+ */
+export function withRecord(d: SnapshotDraft, r: ScoreResponse): SnapshotDraft {
+  if (!r.record) return d;
+  const recordFor = JSON.stringify([scoreRequest(d), r.rulesVersion, r.safety.safetyRulesVersion]);
+  return d.record && d.recordFor === recordFor ? d : { ...d, record: r.record, recordFor };
+}
+
+/** Body for POST /v1/snapshot (screen 16), or null when the Snapshot on the phone is not finished. */
+export function saveBody(d: SnapshotDraft): SnapshotSaveBody | null {
+  if (!d.record || !d.consentTicket || !d.chosenTopic || !d.periods || !d.time || !d.energy) return null;
+  return {
+    consentTicket: d.consentTicket,
+    record: d.record,
+    ...scoreRequest(d),
+    periods: d.periods,
+    treatments: d.medicines,
+    tried: d.tried,
+    fitsLife: { minutes: Number(d.time), energy: d.energy, quietPlace: d.quietPlace === undefined ? null : d.quietPlace === 'yes' },
+  };
 }
 
 /** Light check before sending; the server does the real validation. */

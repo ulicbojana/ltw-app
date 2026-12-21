@@ -9,6 +9,9 @@ import {
   type PartialSnapshotInput,
   type SnapshotInput,
 } from '@ltw/engine';
+import { saveSnapshot, SnapshotSaveError, type SnapshotSaveDeps } from '../snapshot/service.js';
+import { sealSnapshotRecord, snapshotInputsDigest } from '../snapshot/record.js';
+import { call, requireSession } from './auth.js';
 import type { ApiContent } from './content.js';
 import { HttpError } from './errors.js';
 
@@ -32,6 +35,21 @@ export const snapshotChecksRequest = z.strictObject({
   answers: z.record(z.string().min(1).max(32), answer),
 });
 
+/** Screen 16. Which ids exist is data (snapshot-rules.json, snapshot-options.json), checked by the engine. */
+export const snapshotSaveRequest = z.strictObject({
+  consentTicket: z.string().min(1).max(2048),
+  record: z.string().min(1).max(8192),
+  ...snapshotScoreRequest.shape,
+  periods: z.string().min(1).max(64),
+  treatments: z.array(z.string().min(1).max(64)).max(32),
+  tried: z.record(z.string().min(1).max(64), z.string().min(1).max(64).nullable()),
+  fitsLife: z.strictObject({
+    minutes: z.number().int(),
+    energy: z.string().min(1).max(64),
+    quietPlace: z.boolean().nullable(),
+  }),
+});
+
 export const entryRequest = z
   .strictObject({
     age: z.number().int().min(0).max(150).optional(),
@@ -49,9 +67,9 @@ function invalid(error: z.ZodError): never {
  * POST /v1/snapshot/score (plan 3.1, 6.1).
  *
  * COMPUTE ONLY, NOTHING IS STORED. Before screen 16 the server computes and returns
- * the result without storing anything (brief 9.4). Whether a decision log should be
- * written before an account exists is open question Q2 (plan section 12); until it is
- * decided this route has no database access at all and writes no log entry.
+ * the result without storing anything (brief 9.4), so this route has no database access.
+ * The decision record goes back sealed in `record`; the phone sends it with the answers
+ * when she saves on screen 16 (plan Q2). `record` is null when accounts are turned off.
  * The request body is never logged (see server.ts).
  *
  * Returns ids only; text comes from resource files on the client (CLAUDE.md rule 2).
@@ -59,7 +77,11 @@ function invalid(error: z.ZodError): never {
  * else (CLAUDE.md rule 5). Topic scores are not returned: the client shows area words,
  * never numbers.
  */
-export function registerSnapshotRoutes(app: FastifyInstance, content: ApiContent): void {
+export function registerSnapshotRoutes(
+  app: FastifyInstance,
+  content: ApiContent,
+  records: { key: Uint8Array; now: () => Date } | null,
+): void {
   app.post('/v1/snapshot/score', async (request, reply) => {
     const parsed = snapshotScoreRequest.safeParse(request.body);
     if (!parsed.success) invalid(parsed.error);
@@ -87,6 +109,13 @@ export function registerSnapshotRoutes(app: FastifyInstance, content: ApiContent
       pattern: result.pattern,
       links: result.links,
       framedTopic: result.framedTopic,
+      record: records
+        ? sealSnapshotRecord(records.key, {
+            completedAt: records.now(),
+            inputsDigest: snapshotInputsDigest(parsed.data as SnapshotInput),
+            result,
+          })
+        : null,
     };
   });
 
@@ -133,5 +162,30 @@ export function registerSnapshotRoutes(app: FastifyInstance, content: ApiContent
       rulesVersion: result.rulesVersion,
       askQuietPlace: result.askQuietPlace,
     };
+  });
+}
+
+/**
+ * POST /v1/snapshot: stores the Snapshot in her account (screen 16, brief 9.4). The first route
+ * that stores health answers: signed in only, sealed in the vault, body never logged. The same
+ * Snapshot sent again answers `alreadySaved` and changes nothing.
+ */
+export function registerSnapshotSaveRoute(app: FastifyInstance, deps: SnapshotSaveDeps): void {
+  const session = requireSession(deps.auth);
+  app.post('/v1/snapshot', async (request, reply) => {
+    const who = await session(request);
+    const parsed = snapshotSaveRequest.safeParse(request.body);
+    if (!parsed.success) invalid(parsed.error);
+    const { consentTicket, record, chosenTopic, answers, roles, ...extras } = parsed.data;
+    reply.header('cache-control', 'no-store');
+    try {
+      const input = { chosenTopic, answers, roles } as SnapshotInput;
+      const { alreadySaved } = await call(() => saveSnapshot(deps, who.pid, { consentTicket, record, input, extras }));
+      return { stored: true, alreadySaved };
+    } catch (err) {
+      if (err instanceof SnapshotSaveError) throw new HttpError(409, err.code, err.message);
+      if (err instanceof SnapshotInputError) throw new HttpError(400, 'invalid_snapshot', err.message);
+      throw err;
+    }
   });
 }

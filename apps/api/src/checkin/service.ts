@@ -37,9 +37,9 @@ import { DataKeyGoneError, type VaultKeyring } from '../db/vault/keyring.js';
  * Server side: the phone never runs these rules (CLAUDE.md rule 11).
  *
  * - Her journey comes from the vault: day 1 from `snapshot.completed_local_date`, the topic and
- *   card from her active `step`. Nothing writes those rows yet: storing the Snapshot with the
- *   account waits on Q2 and DM-1, and the step engine (brief 5) is not built. Until then the
- *   check-in answers `no_step`, and `npm run dev:seed-step` creates test rows locally.
+ *   card from her active `step`. The Snapshot is stored on screen 16 (src/snapshot/service.ts); the
+ *   step engine (brief 5) is not built, so nothing writes the step yet. Until then the check-in
+ *   answers `no_step`, and `npm run dev:seed-step` creates a test step locally.
  * - One check-in per calendar day in her time zone (CLAUDE.md rule 12): the row is keyed by
  *   (pid, local_date), so a second check-in that day or a resend from the offline outbox edits it.
  * - Answers are sealed with her data key; only dates, day number, topic and ids are in clear.

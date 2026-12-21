@@ -7,6 +7,7 @@ import {
   parseCheckinSafetyRules,
   parseReasonMatrix,
   parseEntryRules,
+  parseSnapshotOptions,
   parseSnapshotRules,
   parseSnapshotSafetyRules,
   type CardMeta,
@@ -14,6 +15,7 @@ import {
   type CheckinSafetyRules,
   type EntryRules,
   type ReasonMatrix,
+  type SnapshotOptions,
   type SnapshotRules,
   type SnapshotSafetyRules,
 } from '@ltw/engine';
@@ -24,6 +26,8 @@ import type { ConsentVersions } from '../auth/service.js';
 export interface ApiContent {
   snapshotRules: SnapshotRules;
   snapshotSafetyRules: SnapshotSafetyRules;
+  /** Option ids for screens 9a (periods), 9b, 10 and 11 (brief 4.5). */
+  snapshotOptions: SnapshotOptions;
   /** Screens 2-3 exit rules (brief 8.1), [PROVISIONAL]. */
   entryRules: EntryRules;
   /** Consent text versions the server accepts (brief 9.4). */
@@ -65,13 +69,14 @@ export function loadContent(dir: string = defaultContentDir): ApiContent {
   const read = (name: string): unknown => JSON.parse(readFileSync(join(dir, name), 'utf8'));
   const snapshotRules = parseSnapshotRules(read('snapshot-rules.json'));
   const snapshotSafetyRules = parseSnapshotSafetyRules(read('safety-snapshot.json'), snapshotRules);
+  const snapshotOptions = parseSnapshotOptions(read('snapshot-options.json'));
   const entryRules = parseEntryRules(read('safety-entry.json'));
   const consentVersions = parseConsentVersions(read('consent-versions.json'));
   const checkinRules = parseCheckinRules(read('checkin-rules.json'));
   const reasonMatrix = parseReasonMatrix(read('reason-matrix.json'));
   const checkinSafetyRules = parseCheckinSafetyRules(read('safety-checkin.json'), checkinRules, reasonMatrix);
   const cards = existsSync(join(dir, 'cards.json')) ? parseCardCatalog(read('cards.json')) : [];
-  return { snapshotRules, snapshotSafetyRules, entryRules, consentVersions, checkinRules, checkinSafetyRules, reasonMatrix, cards };
+  return { snapshotRules, snapshotSafetyRules, snapshotOptions, entryRules, consentVersions, checkinRules, checkinSafetyRules, reasonMatrix, cards };
 }
 
 /**

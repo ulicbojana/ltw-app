@@ -49,7 +49,7 @@ Safety comes first: callers must act on `result.safety` before showing pattern, 
 
 Body: `{ chosenTopic, answers: { s1: "never" | "sometimes" | "often" | "almostAlways" | "preferNotToSay", ... }, roles: [...] }`. Runs `scoreSnapshot` with the rules in `content/` and returns ids only, with `safety` first and `stored: false`.
 
-- **Stores nothing and writes no decision log.** Before screen 16 the server only computes (brief 9.4). Q2 is decided (Ivana, 17 Dec 2026): the decision record goes back to the phone with the result and is sent with the answers only when she saves on screen 16. That upload is not built yet, so this route still has no database access.
+- **Stores nothing.** Before screen 16 the server only computes (brief 9.4), so this route has no database access. The decision record goes back to the phone in `record` (plan Q2, Ivana 17 Dec 2026) and is stored only when she saves, see `POST /v1/snapshot`. It is sealed (AES-GCM): the phone carries it but cannot read or change it. `null` when accounts are off.
 - Request bodies are never logged; request log lines carry method, route, status and time only (no IP). Error responses never echo submitted values.
 - Topic scores are not returned (area words only).
 - Rate limited per IP; `Cache-Control: no-store`.
@@ -79,8 +79,19 @@ Code: `apps/api/src/auth/` and `apps/api/src/http/auth.ts`. Registered only when
 - Sessions: a short access token (15 min, kept in memory on the phone) plus a refresh token in an httpOnly, `SameSite=Strict` cookie limited to `/v1/auth` (30 days, sliding). Every authenticated call checks the session row, so sign-out works immediately.
 - Email is stored sealed (AES-GCM, identity-side key) plus an HMAC for lookup; never in clear, never in logs. Keys: `AUTH_EMAIL_ENC_KEY`, `AUTH_EMAIL_HMAC_KEY`, `AUTH_TOKEN_KEY` (see `.env.example`); local development falls back to fixed dev keys with a warning, production refuses to start without them.
 - Accepted consent text versions: `content/consent-versions.json` (placeholder versions; a test checks they match the resource files).
-- **Snapshot answers are not uploaded to the account yet** (waits on Q2 and DM-1). After the account is created the PWA keeps them on the phone under `ltw.savedSnapshot.v1`.
 - Not built yet: Google sign-in (needs an OAuth client; it must use the same consent-ticket route), country guess for crisis numbers, push permission after the reminder choice, screen 17 offer, screen 18 (a stand-in shows "signed in" with sign-out buttons).
+
+### `POST /v1/snapshot` — the Snapshot is stored (screen 16; brief 9.4, plan Q2)
+
+Code: `apps/api/src/snapshot/`. Needs both databases. The phone calls it right after the account is created, with a session, and sends the answers (screens 5-11) together with the sealed decision record.
+
+- **Stored in the vault, in one transaction:** the `snapshot` row (all answers sealed with her data key) and a `decision_log` row of kind `snapshot` (vault migration 0003). What is stored is the result she saw, with the rule versions of that moment.
+- **Day 1 is the day she completed the Snapshot** in her time zone, not the day she opened the link. Looking at the same result again keeps the first record, so day 1 does not move.
+- **Nothing is lost if the connection drops.** The two databases cannot share a transaction, so the phone keeps the Snapshot (`ltw.savedSnapshot.v1`) until the server confirms it, and sends it again on the next start or when the connection returns. Then no copy of her answers stays on the phone. A repeat is recognised and changes nothing.
+- **Never in the wrong account.** The Snapshot goes only to the account that used its screen-2 ticket (shared phones), and only while the health-data consent stands.
+- One Snapshot per account (DM-6): an address that already has one keeps the first (`snapshot_exists`), and the new answers stay on the phone.
+- Option ids for screens 9a (periods), 9b, 10 and 11: `content/snapshot-options.json`, read by both the screens and the server.
+- Not stored: her answer to 6a (question 9).
 
 ## PWA (`apps/web`, plan section 3)
 
@@ -106,7 +117,7 @@ npm run preview -w @ltw/web    # serve the build (with the service worker)
 6. **Where "Close" on the crisis screen leads.** Answered by Ivana (17 Dec 2026), temporary: the calm end, see Snapshot question 3.
 7. **Age on screen 2.** Brief 8.1 gives the bands (under 18, outside 38–55) but not how she enters her age. Now a number in years. **Open** (Screen Copy).
 8. **Offline mid-Snapshot.** Exits, 6a and the quiet-place question are decided on the server, so offline she sees "can't connect, try again" and stays on the screen. Brief 10.1 asks for offline only for the check-in and the crisis numbers. **Open** whether that is acceptable (Ivana).
-9. **safety_event before an account.** Brief 8.5 stores every safety event; 9.4 stores nothing before screen 16. The 6a route currently stores nothing. Same family as Q2. **Open** (Ivana, counsel).
+9. **safety_event before an account.** Brief 8.5 stores every safety event; 9.4 stores nothing before screen 16. The 6a route stores nothing, and her 6a answer is not sent on saving either; only the rule flags (6a was shown, personalisation stopped) are in the saved Snapshot. Whether saving should also write a safety_event for it is not covered by the answer to Q2. **Open** (Ivana, counsel).
 10. **9a periods options and roles.** Role ids are decided (Snapshot question 4). Periods options and all labels are still placeholders. **Open** (Screen Copy).
 
 ### Open questions from accounts and sign-in (not decided here; raise in the shared channel)
@@ -115,7 +126,7 @@ npm run preview -w @ltw/web    # serve the build (with the service worker)
 12. **Default times for Morning and Evening.** Not in the brief; the exact time is set in settings (9.5). Stored as "slot, no exact time yet" (migration 0002). **Open** (Ivana).
 13. **Sign-in link opened in another browser.** Screen 16 keeps the registration on the phone until she opens the link. If the email app opens the link in a different browser, there is nothing to attach, so she is told to start at screen 2. Copy says "open it on this phone". **Open** whether that is acceptable, or the server should hold the pending registration (Ivana).
 14. **Lifetimes.** Sign-in link 15 min, consent ticket 24 h, access 15 min, session 30 days sliding. Not in the brief (only the reminder link's 36 h is). **Open** for the security review.
-15. **Sign out on a shared phone.** Signing out keeps the saved Snapshot answers on the phone until they can be uploaded (Q2, DM-1). **Open** (Ivana, counsel).
+15. **Sign out on a shared phone.** Solved by the upload: the answers leave the phone as soon as the account has them. Signing out tries once more to send a Snapshot still waiting; if that fails, it stays on the phone until the same account signs in again.
 
 ## Reminders and push permission (brief 6.3, 9.5)
 
@@ -163,7 +174,7 @@ After the account is created on screen 16 (not screens 17 or 18: in the brief th
 | `GET /v1/warnings`, `POST /v1/warnings/{id}/close` | Warnings stay in the account until she closes them (8.3). |
 | `POST /v1/unusual` | Screen 21 (8.4). Stores a `safety_event` only. |
 
-- **No real step yet.** Day 1 comes from the vault `snapshot` row and the topic and card from her active `step`. Nothing writes those yet: storing the Snapshot with the account waits on Q2 and DM-1, and the step engine (brief 5) is not built. To try the check-in locally: sign up through screen 16, then `npm run dev:seed-step -w @ltw/api -- --email you@example.com --topic sleep` (local only; refuses in production).
+- **No real step yet.** Day 1 comes from the vault `snapshot` row and the topic and card from her active `step`. The Snapshot is stored on screen 16, but the step engine (brief 5) is not built and the card JSON is missing, so nothing writes the step. To try the check-in locally: sign up through screen 16, then `npm run dev:seed-step -w @ltw/api -- --email you@example.com --topic sleep` (local only; refuses in production).
 - **No card JSON yet.** `content/cards.json` (brief source 4) has not been delivered. Without it there is no card question. Outside production the API uses `infra/dev/cards.fixture.json` (the four fallback cards from brief 5.4, with made-up timings).
 - Answers are sealed in the vault with her data key; only date, day number, topic, step and ids are in clear. Every warning, 6a question and screen-21 report is a `safety_event`. Every rule message (safety, pattern, offer) writes a `decision_log` row with what was counted and the content versions.
 - Membership offer after a pattern: free users only, at most 2 in any 7 days (counts every `offer_event`). The offer screen (17) is not built, so screen 20 shows only the offer line.
@@ -187,6 +198,10 @@ After the account is created on screen 16 (not screens 17 or 18: in the brief th
 29. **After "Yes" on 6a in the check-in** the crisis screen opens and nothing else from that check-in follows (pattern, offer). **Open** (safety reviewer, Ivana).
 30. **Card JSON and Recommendation Library v7 are not in the repo** (brief sources 3 and 4). Needed for card titles, `checkWhen`, `opts`, `na`, and for the step engine. **Open** (Ivana).
 31. **Copy:** every check-in string not quoted from the brief is `[PLACEHOLDER]` (including the warning for "Very low" 3 days, screen 21 title and the card question wording). **Open** (Screen Copy).
+
+### Open question from saving the Snapshot
+
+32. **Saving days after completing.** If she finishes the Snapshot on Monday and saves on Thursday, day 1 is Monday (brief: day 1 is the day she completes the Snapshot), so she starts on day 4 with three days missed. **Open** whether that is wanted (Ivana).
 
 ## Data model (plan section 4)
 
@@ -222,7 +237,7 @@ npm run dev -w @ltw/api     # API on http://localhost:3000
 - `.env` is read by `db:migrate`, `start` and `dev` in `apps/api`. Variables already set in your shell win over `.env`.
 - The passwords in `docker-compose.yml`, the init script and `.env.example` are for this local container only.
 - The init script runs only on the first start with an empty volume. If you change it, run `npm run db:reset`.
-- Before screen 16 nothing is stored (brief 9.4, open question Q2). The account routes use the identity database and the check-in routes use the vault.
+- Before screen 16 nothing is stored (brief 9.4). The account routes use the identity database; saving the Snapshot and the check-in use the vault.
 
 CI also runs a separate job that starts this same `docker-compose.yml` and applies the migrations to real PostgreSQL, so a migration that only works in PGlite is caught.
 

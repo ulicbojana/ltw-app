@@ -13,12 +13,14 @@ export interface SnapshotPayload {
   answers: Record<StatementId, Answer>;
   /** Screen 9a role ids (`roles.ids` in content/snapshot-rules.json). Kept so the step engine can use them later (not in v1). */
   roles: string[];
+  /** Screen 9a, id from content/snapshot-options.json. */
+  periods: string;
   /** Screen 9b ids; used only for the treatment note (brief 5.5). */
   treatments: string[];
-  /** Screen 10: cards she removed. */
-  removedCardIds: string[];
+  /** Screen 10: ticked items and their outcome (null = no outcome question). The step engine works out which cards they remove (brief 4.5). */
+  tried: Record<string, string | null>;
   /** Fits her life: time, energy, quiet place (brief 5.3, 5.4). Ids from the rules. */
-  fitsLife: { minutes: number | null; energy: string | null; quietPlace: boolean | null };
+  fitsLife: { minutes: number; energy: string; quietPlace: boolean | null };
   topicScores: Record<TopicId, number>;
   areaWords: Record<TopicId, string>;
   /** At most three, ordered by the rules (`herWords`). */
@@ -35,7 +37,19 @@ export interface SnapshotPayload {
 }
 
 /** decision_log.details_enc (brief 5, CLAUDE.md rule 6). Display in the console: [QUESTION Q5]. */
-export type DecisionDetailsPayload = StepDecisionDetails | RuleDecisionDetails;
+export type DecisionDetailsPayload = SnapshotDecisionDetails | StepDecisionDetails | RuleDecisionDetails;
+
+/** The Snapshot result (kind snapshot): what she was shown on screen 12 and what it came from. */
+export interface SnapshotDecisionDetails {
+  /** sha256 of the canonical engine input. */
+  inputsDigest: string;
+  source: 'snapshot';
+  /** When the server computed the result, before the account existed (plan Q2). */
+  completedAt: string;
+  safety: SnapshotSafety;
+  topicScores: Record<TopicId, number>;
+  outcome: { pattern: string; links: string[]; framedTopic: FramedTopic; herWords: StatementId[] };
+}
 
 /** A step decision (kinds first_step, new_step, review_step). */
 export interface StepDecisionDetails {

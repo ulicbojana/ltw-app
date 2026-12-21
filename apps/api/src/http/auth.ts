@@ -66,10 +66,11 @@ const STATUS: Record<AuthError['code'], number> = {
   unknown_text_version: 400,
   invalid_time_zone: 400,
   invalid_session: 401,
+  other_account: 409,
 };
 
 /** Runs a service call and turns AuthError into a safe HTTP error. */
-async function call<T>(fn: () => Promise<T> | T): Promise<T> {
+export async function call<T>(fn: () => Promise<T> | T): Promise<T> {
   try {
     return await fn();
   } catch (err) {

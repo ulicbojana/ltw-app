@@ -74,7 +74,8 @@ export class AuthError extends Error {
       | 'consent_required'
       | 'unknown_text_version'
       | 'invalid_time_zone'
-      | 'invalid_session',
+      | 'invalid_session'
+      | 'other_account',
     message: string,
   ) {
     super(message);
@@ -120,6 +121,30 @@ function readTicket(deps: AuthDeps, token: string): Ticket {
     throw new AuthError('consent_required', 'Screen-2 consent text is no longer current');
   }
   return { id: c.jti, healthTextVersion: c.v, givenAt: new Date(c.iat), expiresAt: new Date(c.exp) };
+}
+
+/**
+ * May this Snapshot be stored in this account (screen 16)? Checks that her health-data consent
+ * still stands, and that the Snapshot's screen-2 ticket was not used by another account: on a
+ * shared phone, answers waiting to be sent must never land in someone else's account.
+ *
+ * `usedForThisAccount` is false when she already had an account and saved with a new ticket.
+ */
+export async function checkSaveConsent(deps: AuthDeps, pid: string, token: string): Promise<{ usedForThisAccount: boolean }> {
+  const c = verifyToken(deps.keys, TICKET, token);
+  if (!c || typeof c.jti !== 'string') throw new AuthError('consent_required', 'No valid screen-2 consent');
+  const used = await deps.db.selectFrom('consent_ticket').select('used_by_pid').where('id', '=', c.jti).executeTakeFirst();
+  // An unused ticket must still be valid; a used one did its job when the account was created.
+  if (!used) readTicket(deps, token);
+  else if (used.used_by_pid !== pid) throw new AuthError('other_account', 'This Snapshot belongs to another account');
+  const consent = await deps.db
+    .selectFrom('consent_current')
+    .select('state')
+    .where('pid', '=', pid)
+    .where('type', '=', 'health_data')
+    .executeTakeFirst();
+  if (consent?.state !== 'given') throw new AuthError('consent_required', 'Health-data consent is withdrawn');
+  return { usedForThisAccount: used !== undefined };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -217,7 +242,8 @@ export async function redeemSignInLink(deps: AuthDeps, token: string, registrati
  * consent, the marketing consent if ticked, and the reminder choice. The identity database
  * refuses an account without the screen-2 and terms consents (trigger in 0001_init.sql).
  *
- * Snapshot answers are NOT uploaded here yet: that waits on Q2 and DM-1 (meeting 18 Dec).
+ * No Snapshot answer passes through here: the phone sends them right after, to POST /v1/snapshot
+ * (src/snapshot/service.ts).
  */
 async function createAccount(deps: AuthDeps, r: Registration): Promise<string> {
   const ticket = checkRegistration(deps, r);

@@ -84,12 +84,12 @@ Not used, on purpose: any third-party analytics or ads SDK (CLAUDE.md rule 7), a
 - To show the result, the client calls `POST /v1/snapshot/score` with the answers. The server runs the engine and returns ids only (pattern, links, area words, step, safety flags). **Nothing is stored and the body is not logged** (endpoint is on a body-logging deny-list; rate limited per IP).
 - Rejected cards before saving ("I've tried this before", "Not for me right now") stay in the local state and are sent with the next score call and with the save.
 - **Exit on screens 2–3 (age, safety check):** the client clears all local answers (IndexedDB, in-memory state, any cached responses) and sends only the anonymous `exit_shown {type}` event, with no ID and no IP stored (CLAUDE.md rule 9).
-- **Pre-account decision logs:** see [QUESTION Q2].
+- **Pre-account decision logs:** the record travels to the phone with the result, sealed, and is stored on saving (Q2, section 12.1).
 
 ### 3.2 Screen 16 and every route into an account
 
 - Account creation is a single server endpoint that **requires a consent record from screen 2 in the same flow** (a short-lived, signed "consent ticket" issued when screen 2 is completed). Google callback, email link and "Already started? Sign in" for an unknown identity all land on screen 2 if no ticket exists. This is enforced on the server, not only in the UI, to fix the prototype bug (brief 9.4, 12.3).
-- On save: answers, chosen step, rejections and consents (health data, terms, marketing — each its own record with text version and timestamp) are uploaded in one transaction pair (identity first, then vault; compensating delete if the vault write fails).
+- On save: the account and its consents (health data, terms, marketing — each its own record with text version and timestamp) are created first in the identity database; then the phone sends the answers and the decision record to `POST /v1/snapshot`, which writes the vault in one transaction. If the second call fails, the phone keeps the Snapshot and sends it again (built 21 Dec 2026; this replaces the compensating delete planned earlier, which would have cost her the account when the vault was briefly down). Chosen step and rejections join with the step engine.
 
 ### 3.3 Offline and safety on the phone
 
@@ -209,6 +209,7 @@ Not stored at all: "Notes for her doctor" are generated on request from check-in
 | Endpoint | Notes |
 |---|---|
 | `POST /v1/snapshot/score` | Stateless, no storage, body not logged. |
+| `POST /v1/snapshot` | Screen 16, signed in. Stores the answers and the decision record in the vault. |
 | `POST /v1/consent/ticket` | Screen 2; returns a short-lived signed ticket. |
 | `POST /v1/account` | Requires a consent ticket; creates identity + vault records. |
 | `GET/POST /v1/auth/google/*`, `POST /v1/auth/email-link` | Rate limited per IP and per email hash (brief 10.4). |
@@ -354,7 +355,7 @@ Ivana answered Q1–Q11 on 17 Dec 2026. Where she wrote "temporary" or "proposal
 | # | Answer | Status |
 |---|---|---|
 | Q1 | Repo on the developer's account, or on Land8's account if there is one. For Rastko. | **Open (Rastko).** The repo stays where it is for now. |
-| Q2 | The decision record travels with the result to the phone and is sent to the server only on saving (screen 16), together with the answers. If she does not save, nothing stays. | **Decided, not built.** Needs the Snapshot upload on screen 16 (still also waits on DM-1). `/v1/snapshot/score` keeps storing nothing. |
+| Q2 | The decision record travels with the result to the phone and is sent to the server only on saving (screen 16), together with the answers. If she does not save, nothing stays. | **Built (21 Dec 2026).** `apps/api/src/snapshot/`, `POST /v1/snapshot`, `apps/web/src/App.tsx`. `/v1/snapshot/score` keeps storing nothing. The record covers the Snapshot result; the first step joins it with the step engine. |
 | Q3 | The phone itself checks "three days Very low" from the check-ins kept on it and asks 6a straight away, also without internet. | **Built.** `packages/engine/src/checkin/streak.ts` (one pure function for server and phone), `offlineSafety` in `GET /v1/checkin/today`, `apps/web/src/outbox.ts`. An offline 6a answer is sent right after its check-in syncs. This is the one rule that runs on the phone (CLAUDE.md rule 11 otherwise holds). |
 | Q4 | Analytics carries the topic only. Reasons and cards stay in the protected part of the database; the team sees them only through aggregate reports. | **Decided.** `apps/web/src/analytics.ts` sends no answers, reasons or cards. `step_shown` / `step_rejected` and `pattern_shown` (brief 11.1) will carry the topic only when they are built. |
 | Q5 | Proposal: the console shows the user's code (pid), date, rules version, chosen card, the rule or filter that decided, and the points total. Never statements or answers. Ivana and the developer see decision records; the safety reviewer only safety events; Rastko content and settings. Two-step sign-in; every opening of a record is logged. | **Proposal, not built.** The admin console is not started. |

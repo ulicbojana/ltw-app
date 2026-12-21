@@ -66,6 +66,7 @@ const score: ScoreResponse = {
   unanswered: [],
   pattern: 'stretched_thin',
   links: ['not_yourself_and_doubting'],
+  record: 'v1.sealed-1',
 };
 
 function offlineSafety(recent: { localDate: string; dayRating: number }[] = []) {
@@ -114,6 +115,10 @@ function fakeApi(over: Partial<Api> = {}): Api & { calls: string[] } {
     verifyLink: vi.fn(async () => {
       calls.push('verifyLink');
       return { status: 'created' as const, accessToken: 'access-1', accessExpiresAt: new Date().toISOString() };
+    }),
+    saveSnapshot: vi.fn(async () => {
+      calls.push('saveSnapshot');
+      return { stored: true as const, alreadySaved: false };
     }),
     refresh: vi.fn(async () => {
       calls.push('refresh');
@@ -411,6 +416,13 @@ describe('screen 16 and sign-in (brief 9.4)', () => {
       chosenTopic: 'mood',
       answers: { m1: 'often' },
       roles: ['none'],
+      periods: 'irregular',
+      medicines: ['hrt'],
+      tried: { writing: 'helped', supplements: null },
+      time: '15',
+      energy: 'low',
+      quietPlace: 'notReally',
+      record: 'v1.sealed-0',
       ...over,
     };
   }
@@ -464,9 +476,85 @@ describe('screen 16 and sign-in (brief 9.4)', () => {
     expect(api.verifyLink).toHaveBeenCalledWith({ token: TOKEN, registration: { email: 'maria@example.com', consentTicket: 'tk' } });
     expect(localStorage.getItem(PENDING_SAVE_KEY)).toBeNull();
     expect(localStorage.getItem(SIGNED_IN_KEY)).toBe('1');
-    // Answers stay on the phone until the upload is decided (Q2, DM-1); the draft is closed.
+    // The answers and the decision record go to the account, under the ticket it was created with.
+    await waitFor(() => expect(localStorage.getItem(SAVED_SNAPSHOT_KEY)).toBeNull());
+    expect(api.saveSnapshot).toHaveBeenCalledTimes(1);
+    expect(api.saveSnapshot).toHaveBeenCalledWith('access-1', {
+      consentTicket: 'tk',
+      record: 'v1.sealed-0',
+      chosenTopic: 'mood',
+      answers: { m1: 'often' },
+      roles: ['none'],
+      periods: 'irregular',
+      treatments: ['hrt'],
+      tried: { writing: 'helped', supplements: null },
+      fitsLife: { minutes: 15, energy: 'low', quietPlace: false },
+    });
+    // No copy of her answers is left on the phone.
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(JSON.stringify({ ...localStorage })).not.toContain('often');
+  });
+
+  const openSaveLink = (over: Partial<SnapshotDraft> = {}) => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(finishedDraft({ screen: 'save', ...over })));
+    localStorage.setItem(PENDING_SAVE_KEY, JSON.stringify({ email: 'maria@example.com', consentTicket: 'tk' }));
+    history.replaceState(null, '', `/#signin=${TOKEN}`);
+  };
+
+  it('if the connection drops after the account is created, the Snapshot waits and is sent when it returns', async () => {
+    openSaveLink();
+    let online = false;
+    const api = fakeApi({
+      saveSnapshot: vi.fn(async () => {
+        if (!online) throw new ApiError('offline', 'network');
+        return { stored: true as const, alreadySaved: false };
+      }),
+    });
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect(api.saveSnapshot).toHaveBeenCalledTimes(1));
+    expect(heading()).toBe(t('account.title'));
     expect(JSON.parse(localStorage.getItem(SAVED_SNAPSHOT_KEY)!).answers).toEqual({ m1: 'often' });
+    online = true;
+    dispatchEvent(new Event('online'));
+    await waitFor(() => expect(localStorage.getItem(SAVED_SNAPSHOT_KEY)).toBeNull());
+    expect(api.saveSnapshot).toHaveBeenCalledTimes(2);
+  });
+
+  it('a record the server cannot use is computed again and sent once more', async () => {
+    openSaveLink();
+    const api = fakeApi({
+      saveSnapshot: vi.fn(async (_t: string, body: Parameters<Api['saveSnapshot']>[1]) => {
+        if (body.record === 'v1.sealed-0') throw new ApiError('server', 'status 409', 'record_invalid', 409);
+        return { stored: true as const, alreadySaved: false };
+      }),
+    });
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect(api.saveSnapshot).toHaveBeenCalledTimes(2));
+    expect(api.score).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(localStorage.getItem(SAVED_SNAPSHOT_KEY)).toBeNull());
+  });
+
+  it('saving with an address that already has a Snapshot keeps the new one on the phone', async () => {
+    openSaveLink();
+    const api = fakeApi({
+      verifyLink: vi.fn(async () => ({ status: 'signed_in' as const, accessToken: 'access-1', accessExpiresAt: '' })),
+      saveSnapshot: vi.fn(async () => {
+        throw new ApiError('server', 'status 409', 'snapshot_exists', 409);
+      }),
+    });
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect(api.saveSnapshot).toHaveBeenCalledTimes(1));
+    expect(heading()).toBe(t('account.title'));
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)!).answers).toEqual({ m1: 'often' });
+  });
+
+  it('a plain sign-in never sends a Snapshot she did not save', async () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(finishedDraft()));
+    history.replaceState(null, '', `/#signin=${TOKEN}`);
+    const api = fakeApi({ verifyLink: vi.fn(async () => ({ status: 'signed_in' as const, accessToken: 'access-1', accessExpiresAt: '' })) });
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect(heading()).toBe(t('account.title')));
+    expect(api.saveSnapshot).not.toHaveBeenCalled();
   });
 
   it('"Already started? Sign in" sends a link; an unknown address starts at screen 2', async () => {

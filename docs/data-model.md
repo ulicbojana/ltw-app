@@ -55,7 +55,7 @@ Everything that is a value (thresholds, link lifetimes, offer caps, the deletion
 
 | # | Point | Why it matters | Suggested owner |
 |---|---|---|---|
-| DM-1 | **Crypto-shredding and backups.** The wrapped data key sits in the same vault database, so a backup holds both her rows and her wrapped key. While the master key in the key service is alive, a restored backup can still be read. Plan 4.2 says shredding makes backups unreadable; as designed, that holds only if the key store is backed up separately with a short life, or each woman has her own key-service key (cost), or we rely on backups expiring within the period counsel confirms [PROVISIONAL]. `data_key` is its own table so it can move. | Brief 10.4: deleted accounts leave backups within the confirmed period. | Developer sign-off (brief 10.4), counsel for the period |
+| DM-1 | **Crypto-shredding and backups.** The wrapped data key sits in the same vault database, so a backup holds both her rows and her wrapped key. While the master key in the key service is alive, a restored backup can still be read. Plan 4.2 says shredding makes backups unreadable; as designed, that holds only if the key store is backed up separately with a short life, or each woman has her own key-service key (cost), or we rely on backups expiring within the period counsel confirms [PROVISIONAL]. `data_key` is its own table so it can move. Saving the Snapshot is built without this decision, because production refuses to start until a key service is chosen; decide it before real data. | Brief 10.4: deleted accounts leave backups within the confirmed period. | Developer sign-off (brief 10.4), counsel for the period |
 | DM-2 | **Content store location.** Plan 4.1 lists a separate content store; here `content_version` and `content_approval` live in the identity database (no health data in them). | Fewer databases to run. Easy to move. | Developer (18 Dec review) |
 | DM-3 | **What survives account deletion.** Today deleting `app_user` removes consents, subscriptions and offer events too. Counsel may want proof of consent or payment records kept for a time. | Brief 9.5, 10.4 (deletion period [PROVISIONAL]). | Counsel |
 | DM-4 | **Plan 4.3 vs A1.** Plan table 4.3 lists check-in fields (day rating, tried, reasons…) as plain columns; assumption A1 says answers are encrypted and only query fields stay in clear. This code follows A1: those fields are in `checkin.payload_enc`. | Plan should say one thing. | Developer (18 Dec review) |
@@ -66,7 +66,7 @@ Everything that is a value (thresholds, link lifetimes, offer caps, the deletion
 
 | Question | What is built now | What may change |
 |---|---|---|
-| Q2 pre-account decision log | `decision_log.pid` is required; nothing before screen 16 is stored. | If Q2 picks an anonymous log, a migration relaxes `pid`. |
+| Q2 pre-account decision log | **Answered and built:** the record is stored on saving, as `decision_log.kind = 'snapshot'` (vault migration 0003). `decision_log.pid` stays required; nothing before screen 16 is stored. | The first step's record joins with the step engine. |
 | Q2 / Q8 safety events before an account | `safety_event.pid` may be null, as plan 4.3 says. Exits still write nothing (CLAUDE.md rule 9). | Q8 decides who sees what. |
 | Q4 analytics properties | No analytics store in this change. | Built once Q4 is answered. |
 | Q5 decision log in the console | Candidates, points, filters and reason are in `details_enc`. | Q5 decides which of these the console may show. |
