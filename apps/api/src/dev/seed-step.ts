@@ -1,16 +1,16 @@
 /**
- * LOCAL DEVELOPMENT ONLY. Gives a signed-up account a test Snapshot date and a test step, so the
- * check-in (screen 19) can be tried before the Snapshot is stored with the account (Q2, DM-1) and
- * before the step engine exists (brief 5).
+ * LOCAL DEVELOPMENT ONLY. Gives a signed-up account a test step and day 1, so the check-in
+ * (screen 19) can be tried before the step engine exists (brief 5).
  *
  *   npm run dev:seed-step -w @ltw/api -- --email you@example.com [--topic sleep] [--days-ago 1]
  *
- * --topic     sleep | mood | focus | body (default sleep). The card is that topic's fallback card
- *             from brief 5.4 (C06, N1, N5, C17).
+ * --topic     sleep | mood | focus | body (default: her topic from the saved Snapshot, else
+ *             sleep). The card is that topic's fallback card from brief 5.4 (C06, N1, N5, C17).
  * --days-ago  how many days ago day 1 was (default 1, so today is day 2). The step starts on day 1.
  *
- * The Snapshot row holds no answers (a marked empty payload). Running it again replaces the test
- * step and day 1, and deletes her check-ins (they would not fit the new day 1).
+ * A Snapshot saved on screen 16 keeps its answers; only its day 1 moves. An account without one gets
+ * a marked empty Snapshot. Running it again replaces the test step and day 1, and deletes her
+ * check-ins (they would not fit the new day 1).
  */
 import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
@@ -29,11 +29,10 @@ const FALLBACK_CARD: Record<TopicId, string> = { sleep: 'C06', mood: 'N1', focus
 if (process.env.NODE_ENV === 'production') throw new Error('dev:seed-step is for local development only');
 
 const { values } = parseArgs({
-  options: { email: { type: 'string' }, topic: { type: 'string', default: 'sleep' }, 'days-ago': { type: 'string', default: '1' } },
+  options: { email: { type: 'string' }, topic: { type: 'string' }, 'days-ago': { type: 'string', default: '1' } },
 });
-const topic = values.topic as TopicId;
 const daysAgo = Number(values['days-ago']);
-if (!values.email || !TOPIC_IDS.includes(topic) || !Number.isInteger(daysAgo) || daysAgo < 0 || daysAgo > 60) {
+if (!values.email || (values.topic !== undefined && !TOPIC_IDS.includes(values.topic as TopicId)) || !Number.isInteger(daysAgo) || daysAgo < 0 || daysAgo > 60) {
   console.error('Usage: npm run dev:seed-step -w @ltw/api -- --email you@example.com [--topic sleep|mood|focus|body] [--days-ago 0-60]');
   process.exit(1);
 }
@@ -61,12 +60,15 @@ try {
     key = await keyring.createSubject(pid);
   }
   const day1 = addDays(localDateIn(user.time_zone, new Date()), -daysAgo);
+  const saved = await vault.selectFrom('snapshot').select(['id', 'chosen_topic']).where('pid', '=', pid).executeTakeFirst();
+  const topic = (values.topic as TopicId | undefined) ?? saved?.chosen_topic ?? 'sleep';
   const empty: SnapshotPayload = {
     answers: {},
     roles: [],
+    periods: '',
     treatments: [],
-    removedCardIds: [],
-    fitsLife: { minutes: null, energy: null, quietPlace: null },
+    tried: {},
+    fitsLife: { minutes: 0, energy: '', quietPlace: null },
     topicScores: { sleep: 0, mood: 0, focus: 0, body: 0 },
     areaWords: { sleep: '', mood: '', focus: '', body: '' },
     herWords: [],
@@ -80,20 +82,23 @@ try {
   await vault.transaction().execute(async (tx) => {
     await tx.deleteFrom('checkin').where('pid', '=', pid).execute();
     await tx.deleteFrom('step').where('pid', '=', pid).execute();
-    await tx.deleteFrom('snapshot').where('pid', '=', pid).execute();
-    await tx
-      .insertInto('snapshot')
-      .values({
-        id: randomUUID(),
-        pid,
-        completed_local_date: day1,
-        time_zone: user.time_zone,
-        chosen_topic: topic,
-        rules_version: 'dev-seed',
-        safety_rules_version: 'dev-seed',
-        payload_enc: seal(key, { table: 'snapshot', pid }, empty),
-      })
-      .execute();
+    if (saved) {
+      await tx.updateTable('snapshot').set({ completed_local_date: day1 }).where('id', '=', saved.id).execute();
+    } else {
+      await tx
+        .insertInto('snapshot')
+        .values({
+          id: randomUUID(),
+          pid,
+          completed_local_date: day1,
+          time_zone: user.time_zone,
+          chosen_topic: topic,
+          rules_version: 'dev-seed',
+          safety_rules_version: 'dev-seed',
+          payload_enc: seal(key, { table: 'snapshot', pid }, empty),
+        })
+        .execute();
+    }
     await tx
       .insertInto('step')
       .values({

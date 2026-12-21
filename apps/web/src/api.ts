@@ -91,7 +91,7 @@ export interface ConsentTicketResponse {
   consentTicket: string | null;
 }
 
-/** What screen 16 sends with the sign-in link (brief 9.4). Snapshot answers are not part of it yet. */
+/** What screen 16 sends with the sign-in link (brief 9.4). The answers follow in `saveSnapshot`. */
 export interface Registration {
   email: string;
   consentTicket: string;
@@ -99,6 +99,19 @@ export interface Registration {
   marketing: { given: boolean; textVersion: string };
   reminder: 'morning' | 'evening' | 'none';
   timeZone: string;
+}
+
+/** The Snapshot stored in her account (screen 16): answers, screens 9-11 and the sealed decision record. */
+export interface SnapshotSaveBody {
+  consentTicket: string;
+  record: string;
+  chosenTopic: TopicId;
+  answers: SnapshotDraft['answers'];
+  roles: string[];
+  periods: string;
+  treatments: string[];
+  tried: SnapshotDraft['tried'];
+  fitsLife: { minutes: number; energy: string; quietPlace: boolean | null };
 }
 
 export interface SessionResponse {
@@ -213,6 +226,7 @@ export interface Api {
   consentTicket(body: { age: number; healthTextVersion: string }): Promise<ConsentTicketResponse>;
   emailLink(body: { email: string }): Promise<void>;
   verifyLink(body: { token: string; registration?: Registration }): Promise<VerifyResponse>;
+  saveSnapshot(accessToken: string, body: SnapshotSaveBody): Promise<{ stored: true; alreadySaved: boolean }>;
   refresh(): Promise<SessionResponse>;
   signOut(): Promise<void>;
   signOutAll(accessToken: string): Promise<void>;
@@ -238,6 +252,7 @@ export function httpApi(fetchImpl?: typeof fetch): Api {
     consentTicket: (body) => post('/v1/consent/ticket', body, fetchImpl),
     emailLink: (body) => post('/v1/auth/email-link', body, fetchImpl),
     verifyLink: (body) => post('/v1/auth/email-link/verify', body, fetchImpl, { withCookie: true }),
+    saveSnapshot: (accessToken, body) => post('/v1/snapshot', body, fetchImpl, { bearer: accessToken }),
     refresh: () => post('/v1/auth/refresh', undefined, fetchImpl, { withCookie: true }),
     signOut: () => post('/v1/auth/sign-out', undefined, fetchImpl, { withCookie: true }),
     signOutAll: (accessToken) => post('/v1/auth/sign-out-all', undefined, fetchImpl, { withCookie: true, bearer: accessToken }),

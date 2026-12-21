@@ -29,13 +29,15 @@ import { AfterCheckinScreen, answersToSend, checkinComplete, CheckinScreen, Unus
 import { browserPush, type PushClient } from './push.js';
 import { track } from './analytics.js';
 import { t } from './copy.js';
-import { canContinue, emptyDraft, goBack, goForward, looksLikeEmail, nextScreen, topicOfScreen } from './flow.js';
-import { clearDraft, loadDraft, saveDraft } from './storage.js';
+import { canContinue, emptyDraft, goBack, goForward, looksLikeEmail, nextScreen, saveBody, scoreRequest, topicOfScreen, withRecord } from './flow.js';
+import { clearDraft, DRAFT_KEY, loadDraft, saveDraft } from './storage.js';
 import {
   clearPending,
+  clearSavedSnapshot,
   isMarkedSignedIn,
   keepSavedSnapshot,
   loadPending,
+  loadSavedSnapshot,
   markSignedIn,
   phoneTimeZone,
   savePending,
@@ -193,7 +195,7 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
     accessToken.current = token;
     markSignedIn(storage, true);
     setAuth(view);
-    void flushOutbox();
+    void sync();
   };
 
   const signedOut = () => {
@@ -212,6 +214,44 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       accessToken.current = s.accessToken;
       return fn(s.accessToken);
     }
+  };
+
+  // ---- Saving the Snapshot in the account (screen 16, brief 9.4, plan Q2) ----
+
+  /** Sends a finished Snapshot with its decision record. true = the server has it. */
+  const sendSnapshot = async (snap: SnapshotDraft): Promise<boolean> => {
+    const send = async (d: SnapshotDraft) => {
+      const body = saveBody(d);
+      if (!body) return false;
+      await authed((token) => api.saveSnapshot(token, body));
+      return true;
+    };
+    /** No record on the phone, or the server can't use it any more: compute the result again. */
+    const renewed = async () => ({ ...snap, record: (await api.score(scoreRequest(snap))).record ?? undefined });
+    try {
+      if (!snap.record) return await send(await renewed());
+      try {
+        return await send(snap);
+      } catch (err) {
+        if (!(err instanceof ApiError && err.code === 'record_invalid')) throw err;
+        return await send(await renewed());
+      }
+    } catch {
+      // Offline, or refused: the answers stay on the phone.
+      return false;
+    }
+  };
+
+  /** The Snapshot waiting on this phone since the account was created, if any. */
+  const sendSavedSnapshot = async () => {
+    const saved = loadSavedSnapshot(storage);
+    if (saved && (await sendSnapshot(saved))) clearSavedSnapshot(storage);
+  };
+
+  /** Everything waiting on this phone, one after the other: the Snapshot first, then check-ins. */
+  const sync = async () => {
+    await sendSavedSnapshot();
+    await flushOutbox();
   };
 
   // ---- Daily check-in (brief 6.1, 8.3, 8.4) ----
@@ -259,7 +299,7 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
 
   useEffect(() => {
     const onOnline = () => {
-      if (accessToken.current) void flushOutbox();
+      if (accessToken.current) void sync();
     };
     addEventListener('online', onOnline);
     return () => removeEventListener('online', onOnline);
@@ -411,11 +451,22 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       clearPending(storage);
       if (r.status === 'created') {
         // The stored draft is always the latest one (saved on every change).
-        keepSavedSnapshot(storage, loadDraft(storage));
+        // The ticket is the one the account was created with, so the Snapshot goes to that account only.
+        keepSavedSnapshot(storage, { ...loadDraft(storage), consentTicket: registration?.consentTicket });
         setDraft(emptyDraft());
         return signedIn(r.accessToken, afterCreated(registration?.reminder));
       }
       signedIn(r.accessToken);
+      if (registration) {
+        // She pressed Save, but the address already has an account (or the first answer from the
+        // server got lost). The server stores the Snapshot only if the account has none yet;
+        // otherwise it stays on the phone as before (DM-6: one Snapshot per account).
+        const snap = { ...loadDraft(storage), consentTicket: registration.consentTicket };
+        if (await sendSnapshot(snap)) {
+          storage.removeItem(DRAFT_KEY);
+          setDraft(emptyDraft());
+        }
+      }
     } catch (err) {
       if (err instanceof ApiError && err.code === 'consent_required') {
         // The screen-2 ticket expired: screen 2 again, then straight back to screen 16.
@@ -559,9 +610,9 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
   // Result: compute on the server, nothing stored (brief 9.4).
   const loadResult = () =>
     withServer(async () => {
-      setResult(
-        await api.score({ chosenTopic: draft.chosenTopic!, answers: draft.answers, roles: draft.roles }),
-      );
+      const r = await api.score(scoreRequest(draft));
+      setResult(r);
+      setDraft((d) => withRecord(d, r));
     });
   useEffect(() => {
     if (draft.screen === 'result' && !result && !exitType) void loadResult();
@@ -723,6 +774,8 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
   if (auth.view === 'account') {
     const out = (all: boolean) =>
       withServer(async () => {
+        // Last try to send a Snapshot still waiting here, so it doesn't stay on a shared phone.
+        await sendSavedSnapshot();
         await forgetPushHere();
         await (all ? authed((token) => api.signOutAll(token)) : api.signOut());
         signedOut();

@@ -5,7 +5,8 @@ import type { AuthDeps } from '../auth/service.js';
 import { registerAuthRoutes } from './auth.js';
 import { loadContent, type ApiContent } from './content.js';
 import { HttpError } from './errors.js';
-import { registerSnapshotRoutes } from './snapshot.js';
+import { registerSnapshotRoutes, registerSnapshotSaveRoute } from './snapshot.js';
+import { snapshotRecordKey } from '../snapshot/record.js';
 import { registerReminderRoutes, type PushSettings } from './reminders.js';
 import { registerCheckinRoutes } from './checkin.js';
 import type { CheckinDeps } from '../checkin/service.js';
@@ -26,8 +27,8 @@ export interface ServerOptions {
   /** Web Push (VAPID public key). Without it the phone is told push is off and reminders go by email. */
   push?: PushSettings;
   /**
-   * Vault database and keyring for the check-in (brief 6). Needs `auth` too. Without it the
-   * check-in routes are not registered. Content comes from `content`.
+   * Vault database and keyring for saving the Snapshot (screen 16) and the check-in (brief 6).
+   * Needs `auth` too. Without it those routes are not registered. Content comes from `content`.
    */
   vault?: Omit<CheckinDeps, 'identity' | 'content' | 'now'>;
 }
@@ -83,12 +84,14 @@ export async function buildServer(opts: ServerOptions = {}): Promise<FastifyInst
   app.setNotFoundHandler((_request, reply) => reply.status(404).send({ error: 'not_found' }));
 
   app.get('/health', async () => ({ ok: true }));
-  registerSnapshotRoutes(app, content);
+  // The decision record is sealed with a key derived from the sign-in keys; without accounts there is nothing to save it to.
+  registerSnapshotRoutes(app, content, opts.auth ? { key: snapshotRecordKey(opts.auth.keys), now: opts.auth.now ?? (() => new Date()) } : null);
   if (opts.auth) {
     const deps = { ...opts.auth, consentVersions: content.consentVersions };
     registerAuthRoutes(app, deps, content.entryRules);
     registerReminderRoutes(app, deps, opts.push ?? { vapidPublicKey: null });
     if (opts.vault) {
+      registerSnapshotSaveRoute(app, { auth: deps, ...opts.vault, content });
       registerCheckinRoutes(app, deps, {
         ...opts.vault,
         identity: opts.auth.db,

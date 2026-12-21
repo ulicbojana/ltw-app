@@ -59,6 +59,10 @@ export interface SnapshotDraft {
   /** Server decision for screen 11 (brief 4.5). */
   askQuietPlace?: boolean | undefined;
   quietPlace?: 'yes' | 'notReally' | undefined;
+  /** Sealed decision record from the server for the result she saw; sent with the answers on saving (plan Q2). */
+  record?: string | undefined;
+  /** What `record` was computed from (answers and rule versions). */
+  recordFor?: string | undefined;
   /** Screen 16 fields. Marketing is unticked and no reminder is pre-selected (brief 9.4). */
   saveEmail?: string | undefined;
   saveMarketing?: boolean | undefined;
@@ -76,4 +80,6 @@ export interface ScoreResponse {
   unanswered: string[];
   pattern: string;
   links: string[];
+  /** Sealed decision record; null when the server has accounts turned off. */
+  record: string | null;
 }

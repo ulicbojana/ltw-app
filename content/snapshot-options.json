@@ -1,0 +1,21 @@
+{
+  "version": "snapshot-options-1.0.0",
+  "date": "2026-12-21",
+  "source": "LTW Developer Brief v1 (unified), section 4.5 (screens 9b, 10, 11). Labels are in resources/en/app.json.",
+  "note": "Option ids for screens 9a (periods), 9b, 10 and 11. The screens and the server's check on saving (screen 16) read the same lists. 'withoutOutcome': screen 10 items with no outcome question. 'exclusive': options that cannot be combined with others.",
+  "periods": {
+    "note": "[PLACEHOLDER] ids: the brief does not list the options for periods (README question 10).",
+    "ids": ["regular", "irregular", "stopped"]
+  },
+  "treatments": {
+    "ids": ["hrt", "hormonal_contraception", "mood_sleep_medicines", "thyroid", "none", "prefer_not_to_say"],
+    "exclusive": ["none", "prefer_not_to_say"]
+  },
+  "tried": {
+    "ids": ["sleep_routine", "breathing", "less_coffee", "moved_more", "writing", "talked_close", "talked_doctor", "supplements", "something_else"],
+    "withoutOutcome": ["talked_doctor", "supplements", "something_else"],
+    "outcomes": ["helped", "no_change", "worse", "too_hard"]
+  },
+  "minutes": [5, 15, 30],
+  "energy": ["low", "some"]
+}

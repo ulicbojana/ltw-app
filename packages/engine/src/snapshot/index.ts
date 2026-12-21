@@ -12,3 +12,4 @@ export {
   type EntryResult,
   type EntryRules,
 } from './entry.js';
+export { parseSnapshotOptions, validateSnapshotExtras, type SnapshotExtras, type SnapshotOptions } from './options.js';

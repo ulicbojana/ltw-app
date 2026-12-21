@@ -1,7 +1,7 @@
 /** Screens 1-11 (brief 4.1). Each one only draws the draft and reports changes. */
 import { optionIds, t } from '../copy.js';
-import { MEDICINES_EXCLUSIVE, ROLES_EXCLUSIVE, TRIED_WITHOUT_OUTCOME, answerOptions, toggleExclusive } from '../flow.js';
-import { SAFETY_CHECK_ITEMS, STATEMENTS, TOPICS } from '../rules.js';
+import { ROLES_EXCLUSIVE, answerOptions, toggleExclusive } from '../flow.js';
+import { MEDICINES_EXCLUSIVE, SAFETY_CHECK_ITEMS, STATEMENTS, TOPICS, TRIED_WITHOUT_OUTCOME } from '../rules.js';
 import type { SnapshotDraft, TopicId, TriedOutcome } from '../types.js';
 import { CheckGroup, ChoiceGroup, type Option } from '../components/ui.js';
 

@@ -5,11 +5,12 @@ import {
   emptyDraft,
   goBack,
   goForward,
-  MEDICINES_EXCLUSIVE,
   screenSequence,
   scoreRequest,
   toggleExclusive,
+  withRecord,
 } from '../src/flow.js';
+import { MEDICINES_EXCLUSIVE } from '../src/rules.js';
 import type { SnapshotDraft } from '../src/types.js';
 
 const draft = (patch: Partial<SnapshotDraft> = {}): SnapshotDraft => ({ ...emptyDraft(), ...patch });
@@ -82,5 +83,22 @@ describe('options', () => {
   it('the score request carries only what the engine needs', () => {
     const d = draft({ chosenTopic: 'sleep', answers: { s1: 'often' }, roles: ['none'], medicines: ['hrt'], tried: { writing: 'helped' } });
     expect(scoreRequest(d)).toEqual({ chosenTopic: 'sleep', answers: { s1: 'often' }, roles: ['none'] });
+  });
+});
+
+describe('decision record (plan Q2)', () => {
+  const d = { ...emptyDraft(), chosenTopic: 'sleep' as const, answers: { s1: 'often' as const }, roles: ['none'] };
+  const r = (record: string | null, rulesVersion = 'r1') => ({ record, rulesVersion, safety: { safetyRulesVersion: 's1' } }) as never;
+
+  it('keeps the first record when the same result is shown again: day 1 is the day she completed it', () => {
+    const first = withRecord(d, r('a'));
+    expect(first.record).toBe('a');
+    expect(withRecord(first, r('b')).record).toBe('a');
+  });
+
+  it('takes a new record when her answers or the rules changed', () => {
+    const first = withRecord(d, r('a'));
+    expect(withRecord({ ...first, answers: { s1: 'never' } }, r('b')).record).toBe('b');
+    expect(withRecord(first, r('b', 'r2')).record).toBe('b');
   });
 });

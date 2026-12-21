@@ -6,8 +6,8 @@
  * - `ltw.signedIn.v1` only says "try a refresh on start", so a signed-out visitor makes no call.
  * - `ltw.pendingSave.v1` holds what screen 16 sends when she opens the sign-in link (her email,
  *   the screen-2 ticket, the terms version, marketing and reminder choices). No health answer.
- * - `ltw.savedSnapshot.v1` keeps the Snapshot answers on the phone after the account is created.
- *   Uploading them to the account waits on Q2 and DM-1 (meeting 18 Dec).
+ * - `ltw.savedSnapshot.v1` holds the Snapshot from the moment the account is created until the server
+ *   confirms it is stored. If the connection drops in between, it is sent again; then it is removed.
  *
  * Every key starts with `ltw.`, so an exit (clearDraft) removes all of them (CLAUDE.md rule 9).
  */
@@ -56,12 +56,26 @@ export function clearPending(storage: Storage): void {
   safely(() => storage.removeItem(PENDING_SAVE_KEY));
 }
 
-/** After the account is created: keep the answers for the later upload, end the Snapshot draft. */
+/** After the account is created: the answers wait here for the upload, and the Snapshot draft ends. */
 export function keepSavedSnapshot(storage: Storage, draft: SnapshotDraft): void {
   safely(() => {
     storage.setItem(SAVED_SNAPSHOT_KEY, JSON.stringify(draft));
     storage.removeItem(DRAFT_KEY);
   });
+}
+
+export function loadSavedSnapshot(storage: Storage): SnapshotDraft | undefined {
+  try {
+    const raw = storage.getItem(SAVED_SNAPSHOT_KEY);
+    return raw ? (JSON.parse(raw) as SnapshotDraft) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The server has the Snapshot: no copy of her answers stays on the phone. */
+export function clearSavedSnapshot(storage: Storage): void {
+  safely(() => storage.removeItem(SAVED_SNAPSHOT_KEY));
 }
 
 /** Reads `#signin=<token>` from a sign-in link. */

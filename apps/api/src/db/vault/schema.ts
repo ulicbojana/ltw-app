@@ -19,7 +19,7 @@ type Sealed = Uint8Array;
 
 export type StepVersion = 'lighter' | 'standard' | 'next';
 export type StepStatus = 'active' | 'replaced' | 'set_aside' | 'ended';
-export type DecisionKind = 'first_step' | 'new_step' | 'review_step' | 'pattern' | 'offer' | 'safety';
+export type DecisionKind = 'snapshot' | 'first_step' | 'new_step' | 'review_step' | 'pattern' | 'offer' | 'safety';
 export type RejectionKind = 'tried_before' | 'not_for_me' | 'set_aside_after_review';
 export type CardQuestionTiming = 'next' | 'day3' | 'week';
 

@@ -5,8 +5,8 @@ import entryRules from '../../../content/safety-entry.json';
 import consentVersions from '../../../content/consent-versions.json';
 import { t, tList } from '../src/copy.js';
 import { FALLBACK_NUMBERS, countryFromTimeZone } from '../src/crisis.js';
-import { STATEMENTS, TOPICS } from '../src/rules.js';
-import { TRIED_WITHOUT_OUTCOME } from '../src/flow.js';
+import { STATEMENTS, TOPICS, TRIED_WITHOUT_OUTCOME } from '../src/rules.js';
+import snapshotOptions from '../../../content/snapshot-options.json';
 import { optionIds } from '../src/copy.js';
 
 describe('copy covers every id', () => {
@@ -42,6 +42,16 @@ describe('copy covers every id', () => {
 
   it('items without an outcome exist on screen 10', () => {
     for (const id of TRIED_WITHOUT_OUTCOME) expect(optionIds('tried.items')).toContain(id);
+  });
+
+  it('screens 9a-11 offer exactly the options the server accepts on saving', () => {
+    const same = (key: string, ids: (string | number)[]) => expect([...optionIds(key)].sort()).toEqual(ids.map(String).sort());
+    same('aboutYou.periods.options', snapshotOptions.periods.ids);
+    same('medicines.options', snapshotOptions.treatments.ids);
+    same('tried.items', snapshotOptions.tried.ids);
+    same('tried.outcomes', snapshotOptions.tried.outcomes);
+    same('fitsLife.time.options', snapshotOptions.minutes);
+    same('fitsLife.energy.options', snapshotOptions.energy);
   });
 
   it('throws on a missing key instead of showing invented text', () => {
