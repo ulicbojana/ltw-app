@@ -10,12 +10,26 @@ import {
   type Registration,
   type UnusualReport,
 } from './api.js';
-import { cachedFormFor, cacheForm, loadOutbox, newClientId, phoneLocalDate, queueCheckin, removeQueued } from './outbox.js';
+import {
+  cachedFormFor,
+  cacheForm,
+  loadCached,
+  loadOutbox,
+  loadSafetyAnswers,
+  localDateIn,
+  newClientId,
+  offlineSafetyQuestionDue,
+  queueCheckin,
+  queueSafetyAnswer,
+  rememberDayRating,
+  removeQueued,
+  removeSafetyAnswer,
+} from './outbox.js';
 import { AfterCheckinScreen, answersToSend, checkinComplete, CheckinScreen, UnusualScreen } from './screens/checkin.js';
 import { browserPush, type PushClient } from './push.js';
 import { track } from './analytics.js';
 import { t } from './copy.js';
-import { canContinue, emptyDraft, goBack, goForward, looksLikeEmail, topicOfScreen } from './flow.js';
+import { canContinue, emptyDraft, goBack, goForward, looksLikeEmail, nextScreen, topicOfScreen } from './flow.js';
 import { clearDraft, loadDraft, saveDraft } from './storage.js';
 import {
   clearPending,
@@ -47,8 +61,11 @@ type AuthView =
   | { view: 'reminders' }
   /** Screen 19. `offline`: built from the form cached on this phone. */
   | { view: 'checkin'; form: CheckinForm; answers: CheckinAnswers; editing: boolean; clientId: string; offline: boolean }
-  /** Screen 20. `after` null = saved on the phone only, sent later. */
-  | { view: 'afterCheckin'; after: AfterCheckin | null; localDate: string; safetyPending: boolean }
+  /**
+   * Screen 20. `after` null = saved on the phone only, sent later; then `safetyPending` means the
+   * phone itself found "Very low" N days in a row and asks 6a now (plan Q3).
+   */
+  | { view: 'afterCheckin'; after: AfterCheckin | null; localDate: string; safetyPending: boolean; offlineWarning?: string | undefined }
   /** Screen 21; `back` is the check-in to return to (answers kept). */
   | { view: 'unusual'; initial?: UnusualReport; back: Extract<AuthView, { view: 'checkin' }> | null };
 
@@ -72,6 +89,8 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ScoreResponse | null>(null);
+  /** The calm screen after 6a "Yes" and Close (memory only: coming back resumes the Snapshot). */
+  const [calmEnd, setCalmEnd] = useState(false);
   const [auth, setAuth] = useState<AuthView>(() =>
     signInTokenFromHash(location.hash) || isMarkedSignedIn(storage) ? { view: 'verifying' } : { view: 'none' },
   );
@@ -212,7 +231,8 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
 
   /**
    * Sends check-ins waiting on this phone. A resend edits the same day on the server.
-   * If one brings a safety message (made offline, plan Q3), it is shown now.
+   * A 6a answer she already gave offline (plan Q3) follows its check-in, so 6a is not asked twice.
+   * Otherwise, if one brings a safety message, it is shown now.
    */
   const flushOutbox = async () => {
     const box = loadOutbox(storage);
@@ -221,6 +241,13 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
         const r = await authed((token) => api.saveCheckin(token, localDate, body));
         removeQueued(storage, localDate, body.clientId);
         track({ name: 'checkin_completed', day: r.dayNumber, fromReminder: body.fromReminder === true });
+        const answered = loadSafetyAnswers(storage)[localDate];
+        if (answered) {
+          await authed((token) => api.safetyQuestion(token, localDate, answered));
+          removeSafetyAnswer(storage, localDate);
+          if (r.after.safety.warnings.length > 0) showAfter({ ...r.after, safety: { ...r.after.safety, askSafetyQuestion: false } }, localDate);
+          continue;
+        }
         if (r.after.safety.askSafetyQuestion || r.after.safety.warnings.length > 0) showAfter(r.after, localDate);
       } catch (err) {
         if (err instanceof ApiError && (err.kind === 'offline' || err.status === 401 || (err.status ?? 0) >= 500)) return;
@@ -243,7 +270,7 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       const tz = phoneTimeZone();
       try {
         const r = await authed((token) => api.checkinToday(token, tz));
-        cacheForm(storage, r.form);
+        cacheForm(storage, r);
         const queued = loadOutbox(storage)[r.form.localDate];
         setAuth({
           view: 'checkin',
@@ -256,8 +283,9 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       } catch (err) {
         if (err instanceof ApiError && err.code === 'no_step') throw new CheckinNotice(t('checkin.noStep'));
         if (!(err instanceof ApiError && err.kind === 'offline')) throw err;
-        // Offline: the check-in still works from the last form (brief 6.1, 10.1).
-        const today = phoneLocalDate();
+        // Offline: the check-in still works from the last form (brief 6.1, 10.1), dated in the
+        // zone her days are counted in (plan Q6).
+        const today = localDateIn(loadCached(storage)?.dayTimeZone);
         const form = cachedFormFor(storage, today);
         if (!form) throw err;
         const queued = loadOutbox(storage)[today];
@@ -270,6 +298,7 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
     const body: CheckinSaveBody = { clientId: v.clientId, timeZone: phoneTimeZone(), answers: answersToSend(v.form, v.answers) };
     // Saved on the phone first, so nothing is lost if the connection drops halfway.
     queueCheckin(storage, v.form.localDate, body);
+    rememberDayRating(storage, v.form.localDate, v.answers.dayRating!);
     return withServer(async () => {
       try {
         const r = await authed((token) => api.saveCheckin(token, v.form.localDate, body));
@@ -278,7 +307,11 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
         showAfter(r.after, v.form.localDate);
       } catch (err) {
         if (err instanceof ApiError && err.kind === 'offline') {
-          setAuth({ view: 'afterCheckin', after: null, localDate: v.form.localDate, safetyPending: false });
+          // Plan Q3: the phone checks "Very low" N days in a row itself and asks 6a now.
+          const ask = offlineSafetyQuestionDue(storage, v.form.localDate);
+          if (ask) track({ name: 'safety_route', screen: '6a_checkin' });
+          const offlineWarning = ask ? loadCached(storage)?.offlineSafety.veryLowStreak.warning : undefined;
+          setAuth({ view: 'afterCheckin', after: null, localDate: v.form.localDate, safetyPending: ask, offlineWarning });
           return;
         }
         if (err instanceof ApiError && err.status === 400) removeQueued(storage, v.form.localDate, body.clientId);
@@ -287,8 +320,21 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
     });
   };
 
-  const answerSafetyAgain = (v: Extract<AuthView, { view: 'afterCheckin' }>, answer: 'yes' | 'no' | 'prefer_not_to_say') =>
-    withServer(async () => {
+  const answerSafetyAgain = (v: Extract<AuthView, { view: 'afterCheckin' }>, answer: 'yes' | 'no' | 'prefer_not_to_say') => {
+    if (v.after === null) {
+      // Asked offline (plan Q3): the answer waits on the phone and follows the check-in when it syncs.
+      // The crisis screen works offline (built-in numbers, CLAUDE.md rule 10).
+      queueSafetyAnswer(storage, v.localDate, answer);
+      if (answer === 'yes') {
+        track({ name: 'safety_route', screen: 'crisis' });
+        setAuth({ view: 'account' });
+        openOverlay('crisis');
+        return;
+      }
+      setAuth({ ...v, safetyPending: false });
+      return;
+    }
+    return withServer(async () => {
       const r = await authed((token) => api.safetyQuestion(token, v.localDate, answer));
       if (r.crisis) {
         // Crisis screen first (brief 8.3). Nothing else from this check-in follows it (README question 29).
@@ -299,6 +345,7 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       }
       setAuth({ ...v, safetyPending: false });
     });
+  };
 
   const reportUnusual = (report: UnusualReport, fromCheckin: boolean) => {
     track({ name: 'safety_route', screen: '21' });
@@ -452,11 +499,20 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
         });
       case 'safetyQuestion':
         if (draft.safetyAnswer === 'yes') {
+          track({ name: 'safety_route', screen: 'crisis' });
+          if (draft.onCloseAfterYes !== 'result_without_step') {
+            // [PROVISIONAL] calm end (Ivana, 17 Dec 2026): crisis screen, then a calm screen with
+            // Support and nothing else. The answers stay on the phone at 6a; when she comes back,
+            // 6a is asked again if it still applies. Unknown setting: the calm end (the cautious one).
+            setDraft({ ...draft, safetyAnswer: undefined, recheckSafety: true });
+            setCalmEnd(true);
+            return openOverlay('crisis');
+          }
           // Crisis screen first; personalisation stops for this session (brief 8.2).
           forward({ ...draft, personalisationStoppedThisSession: true });
           return openOverlay('crisis');
         }
-        return forward(draft);
+        return forward({ ...draft, recheckSafety: false });
       case 'tried':
         return withServer(async () => {
           const r = await api.checks({ chosenTopic: draft.chosenTopic!, answers: draft.answers });
@@ -473,11 +529,32 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
         const r = await api.checks({ chosenTopic: draft.chosenTopic!, answers: draft.answers });
         const show = r.safety.showSafetyQuestion;
         if (show === null) throw new ApiError('server', '6a undecided');
-        forward({ ...draft, showSafetyQuestion: show, safetyAnswer: show ? draft.safetyAnswer : undefined });
+        forward({
+          ...draft,
+          showSafetyQuestion: show,
+          onCloseAfterYes: r.safety.onCloseAfterYes,
+          safetyAnswer: show ? draft.safetyAnswer : undefined,
+        });
       });
     }
     forward(draft);
   };
+
+  // Back after the calm end: ask the server again whether 6a still applies (Ivana, 17 Dec 2026).
+  // Until it answers (or while offline) she sees 6a, the cautious screen.
+  const recheckSafety = () =>
+    withServer(async () => {
+      const r = await api.checks({ chosenTopic: draft.chosenTopic!, answers: draft.answers });
+      const show = r.safety.showSafetyQuestion;
+      if (show === null) throw new ApiError('server', '6a undecided');
+      const d = { ...draft, recheckSafety: false, showSafetyQuestion: show, onCloseAfterYes: r.safety.onCloseAfterYes };
+      if (show) return setDraft(d);
+      // No longer applies: the screen that follows 6a, as if 6a had not been shown.
+      setDraft({ ...d, screen: nextScreen({ ...d, showSafetyQuestion: true }), safetyAnswer: undefined });
+    });
+  useEffect(() => {
+    if (draft.screen === 'safetyQuestion' && draft.recheckSafety && !calmEnd && !overlay) void recheckSafety();
+  }, [draft.screen, draft.recheckSafety, calmEnd, overlay]);
 
   // Result: compute on the server, nothing stored (brief 9.4).
   const loadResult = () =>
@@ -503,6 +580,19 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
     return (
       <Layout title={t(`${overlay}.title`)} screenKey={overlay} onBack={close}>
         {overlay === 'support' ? <Support /> : <p>{t(`${overlay}.body`)}</p>}
+      </Layout>
+    );
+  }
+
+  if (calmEnd) {
+    return (
+      <Layout title={t('calmEnd.title')} screenKey="calmEnd">
+        <p>{t('calmEnd.body')}</p>
+        <p>
+          <button type="button" class="link-button" onClick={() => openOverlay('support')}>
+            {t('calmEnd.supportLink')}
+          </button>
+        </p>
       </Layout>
     );
   }
@@ -599,6 +689,7 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
         <AfterCheckinScreen
           after={v.after}
           safetyPending={v.safetyPending}
+          offlineWarning={v.offlineWarning}
           onSafetyAnswer={(a) => answerSafetyAgain(v, a)}
           busy={busy}
           error={error}

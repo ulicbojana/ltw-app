@@ -73,7 +73,7 @@ try {
     unanswered: [],
     pattern: 'dev-seed',
     links: [],
-    framedTopic: { status: 'resolved', topic },
+    framedTopic: { status: 'resolved', topic, by: 'her_topic' },
     safety: { safetyRulesVersion: 'dev-seed', showSafetyQuestion: false, personalisationStopped: false },
     rejectedBeforeSave: [],
   };

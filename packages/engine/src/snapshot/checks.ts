@@ -18,6 +18,8 @@ export interface SnapshotChecks {
     safetyRulesVersion: string;
     /** Screen 6a straight after Mood (brief 8.2). */
     showSafetyQuestion: boolean | null;
+    /** [PROVISIONAL] What "Close" on the crisis screen leads to after 6a "Yes". */
+    onCloseAfterYes: SnapshotSafetyRules['afterSafetyYes']['onClose'];
   };
   /** Screen 11 quiet-place question (brief 4.5). */
   askQuietPlace: boolean | null;
@@ -96,6 +98,7 @@ export function snapshotChecks(
     safety: {
       safetyRulesVersion: safetyRules.version,
       showSafetyQuestion: decide(safetyRules.rules.showSafetyQuestion),
+      onCloseAfterYes: safetyRules.afterSafetyYes.onClose,
     },
     askQuietPlace: decide(rules.quietPlaceQuestion),
   };

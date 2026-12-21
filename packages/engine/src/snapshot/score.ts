@@ -65,13 +65,7 @@ export function scoreSnapshot(
     areaWords[topic] = band.key;
   }
 
-  const herWordsMin = rules.answerPoints[rules.herWordsMinAnswer];
-  const herWords = topicOrder
-    .flatMap((t) => rules.statements[t])
-    .filter((id) => {
-      const p = points.get(id);
-      return p !== null && p !== undefined && p >= herWordsMin;
-    });
+  const herWords = pickHerWords(input, rules);
 
   const unanswered = allStatements.filter((id) => points.get(id) === null);
 
@@ -97,18 +91,44 @@ export function scoreSnapshot(
     unanswered,
     pattern: pattern.id,
     links,
-    framedTopic: frameTopic(topicScores, input.chosenTopic, rules.topics),
+    framedTopic: frameTopic(topicScores, input, rules),
   };
 }
 
-/** Screen 13: frame the highest-scoring topic; on a tie, her own topic. */
-function frameTopic(scores: Record<TopicId, number>, chosen: TopicId, topics: TopicId[]): FramedTopic {
-  const max = Math.max(...topics.map((t) => scores[t]));
-  const top = topics.filter((t) => scores[t] === max);
-  if (top.length === 1) return { status: 'resolved', topic: top[0]! };
-  if (top.includes(chosen)) return { status: 'resolved', topic: chosen };
-  // Not covered by the brief (4.4): reported, not guessed.
-  return { status: 'unresolved_tie', topics: top };
+/**
+ * "Her words" (brief 4.2; Ivana, 17 Dec 2026): at most `max` statements. Stronger answers first
+ * (Almost always, then Often); on a tie her chosen topic first, then `tieOrder`, then the
+ * statement's place in its topic (s1, s2...).
+ */
+function pickHerWords(input: SnapshotInput, rules: SnapshotRules): StatementId[] {
+  const { answers, max, tieOrder } = rules.herWords;
+  const topicRank = [input.chosenTopic, ...tieOrder.filter((t) => t !== input.chosenTopic)];
+  const candidates = topicRank.flatMap((topic, ti) =>
+    rules.statements[topic].flatMap((id, si) => {
+      const answer = input.answers[id];
+      const rank = answers.indexOf(answer as (typeof answers)[number]);
+      return rank === -1 ? [] : [{ id, rank, ti, si }];
+    }),
+  );
+  candidates.sort((a, b) => a.rank - b.rank || a.ti - b.ti || a.si - b.si);
+  return candidates.slice(0, max).map((c) => c.id);
+}
+
+/**
+ * Screen 13 (brief 4.4): frame the highest-scoring topic; on a tie, her own topic. A tie
+ * without her topic (Ivana, 17 Dec 2026): the topic with more `countAnswer` answers, then `tieOrder`.
+ */
+function frameTopic(scores: Record<TopicId, number>, input: SnapshotInput, rules: SnapshotRules): FramedTopic {
+  const max = Math.max(...rules.topics.map((t) => scores[t]));
+  const top = rules.topics.filter((t) => scores[t] === max);
+  if (top.length === 1) return { status: 'resolved', topic: top[0]!, by: 'highest_score' };
+  if (top.includes(input.chosenTopic)) return { status: 'resolved', topic: input.chosenTopic, by: 'her_topic' };
+  const { countAnswer, tieOrder } = rules.framing;
+  const count = (t: TopicId) => rules.statements[t].filter((id) => input.answers[id] === countAnswer).length;
+  const most = Math.max(...top.map(count));
+  const withMost = top.filter((t) => count(t) === most);
+  if (withMost.length === 1) return { status: 'resolved', topic: withMost[0]!, by: 'count_answer' };
+  return { status: 'resolved', topic: tieOrder.find((t) => withMost.includes(t))!, by: 'tie_order' };
 }
 
 function validateInput(input: SnapshotInput, rules: SnapshotRules, allStatements: StatementId[]) {
@@ -116,6 +136,14 @@ function validateInput(input: SnapshotInput, rules: SnapshotRules, allStatements
     throw new SnapshotInputError(`Unknown chosen topic "${String(input.chosenTopic)}"`);
   }
   if (!Array.isArray(input.roles)) throw new SnapshotInputError('roles must be an array');
+  // Screen 9a (Ivana, 17 Dec 2026): known ids only, each once; "None of these" excludes the others.
+  for (const role of input.roles) {
+    if (!rules.roles.ids.includes(role)) throw new SnapshotInputError(`Unknown role "${String(role)}"`);
+  }
+  if (new Set(input.roles).size !== input.roles.length) throw new SnapshotInputError('roles has duplicates');
+  if (input.roles.includes(rules.roles.noneId) && input.roles.length > 1) {
+    throw new SnapshotInputError(`"${rules.roles.noneId}" cannot be combined with other roles`);
+  }
   const known = new Set(allStatements);
   for (const id of Object.keys(input.answers)) {
     if (!known.has(id)) throw new SnapshotInputError(`Unknown statement "${id}"`);

@@ -77,15 +77,58 @@ describe('4.2 word for an area', () => {
   });
 });
 
-describe('4.2 her words', () => {
+describe('4.2 her words (order and cap: Ivana, 17 Dec 2026)', () => {
   it('lists statements answered Often or Almost always, not Sometimes', () => {
-    const r = score(input({ s1: 'often', s2: 'sometimes', m3: 'almostAlways', f4: 'often' }));
-    expect(r.herWords).toEqual(['s1', 'm3', 'f4']);
+    const r = score(input({ s1: 'often', s2: 'sometimes', f4: 'often' }));
+    expect(r.herWords).toEqual(['s1', 'f4']);
   });
 
-  it('lists her chosen topic first, then Sleep, Mood, Focus, Body', () => {
+  it('puts Almost always before Often', () => {
+    const r = score(input({ s1: 'often', s2: 'sometimes', m3: 'almostAlways', f4: 'often' }));
+    expect(r.herWords).toEqual(['m3', 's1', 'f4']);
+  });
+
+  it('shows at most three', () => {
     const r = score(input({ s1: 'often', m1: 'often', f1: 'often', b1: 'often' }, { chosenTopic: 'focus' }));
-    expect(r.herWords).toEqual(['f1', 's1', 'm1', 'b1']);
+    expect(r.herWords).toHaveLength(3);
+  });
+
+  it('on a tie: her chosen topic first, then Sleep, Mood, Focus, Body', () => {
+    const r = score(input({ s1: 'often', m1: 'often', f1: 'often', b1: 'often' }, { chosenTopic: 'focus' }));
+    expect(r.herWords).toEqual(['f1', 's1', 'm1']);
+  });
+
+  it('within a topic: statement order (s1, s2...)', () => {
+    const r = score(input({ b3: 'almostAlways', b1: 'almostAlways', s4: 'almostAlways', m2: 'often' }, { chosenTopic: 'body' }));
+    expect(r.herWords).toEqual(['b1', 'b3', 's4']);
+  });
+
+  it('an Almost always from another topic beats an Often from her topic', () => {
+    const r = score(input({ b1: 'often', b2: 'often', b3: 'often', m4: 'almostAlways' }, { chosenTopic: 'body' }));
+    expect(r.herWords).toEqual(['m4', 'b1', 'b2']);
+  });
+
+  it('never lists "Prefer not to say"', () => {
+    const r = score(input({ b4: 'preferNotToSay' }, { chosenTopic: 'body' }));
+    expect(r.herWords).toEqual([]);
+  });
+});
+
+describe('9a roles (Ivana, 17 Dec 2026)', () => {
+  it('accepts the role ids from the rules', () => {
+    expect(() => score(input({}, { roles: ['work', 'children', 'carer', 'home'] }))).not.toThrow();
+  });
+
+  it('refuses an unknown role id', () => {
+    expect(() => score(input({}, { roles: ['caring_parents'] }))).toThrow(SnapshotInputError);
+  });
+
+  it('refuses "none" together with another role', () => {
+    expect(() => score(input({}, { roles: ['none', 'work'] }))).toThrow(SnapshotInputError);
+  });
+
+  it('refuses a role given twice', () => {
+    expect(() => score(input({}, { roles: ['work', 'work'] }))).toThrow(SnapshotInputError);
   });
 });
 
@@ -138,7 +181,7 @@ describe('determinism and versioning', () => {
 
   it('records the rules versions used', () => {
     const r = score(input());
-    expect(r.rulesVersion).toBe('snapshot-rules-1.1.0');
-    expect(r.safety.safetyRulesVersion).toBe('safety-snapshot-0.1.0');
+    expect(r.rulesVersion).toBe('snapshot-rules-1.2.0');
+    expect(r.safety.safetyRulesVersion).toBe('safety-snapshot-0.2.0');
   });
 });

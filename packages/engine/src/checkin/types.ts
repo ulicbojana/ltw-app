@@ -27,6 +27,8 @@ export type CardQuestionTiming = 'next' | 'day3' | 'week';
 export interface CheckinRules {
   version: string;
   date: string;
+  /** Which zone counts her days and reminders: where she did the Snapshot, or the phone's (plan Q6). */
+  dayTimeZone: 'snapshot' | 'phone';
   /** Index = value 0-4. */
   dayRating: string[];
   tried: string[];

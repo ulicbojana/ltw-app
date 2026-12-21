@@ -160,16 +160,52 @@ describe('check-in API', () => {
     expect(saved).toBeNull();
   });
 
-  it('uses her time zone for "today"', async () => {
+  it('counts days in the Snapshot time zone and stores the phone zone with each check-in (plan Q6)', async () => {
     ({ token, pid } = await signUpCapture());
-    await seedJourney(pid);
-    setManila('2027-02-02', '23:30');
+    await seedJourney(pid); // Snapshot done in Manila.
+    setManila('2027-02-02', '23:30'); // Already 3 Feb in Tokyo.
     const manila = (await app.inject({ method: 'GET', url: `/v1/checkin/today?timeZone=${TZ}`, headers: as(token) })).json();
     expect(manila.form.localDate).toBe('2027-02-02');
-    const later = (await app.inject({ method: 'GET', url: '/v1/checkin/today?timeZone=Asia/Tokyo', headers: as(token) })).json();
-    expect(later.form.localDate).toBe('2027-02-03');
+    expect(manila.dayTimeZone).toBe(TZ);
+    // She travelled: the phone says Tokyo, but her day is still counted in Manila.
+    const tokyo = (await app.inject({ method: 'GET', url: '/v1/checkin/today?timeZone=Asia/Tokyo', headers: as(token) })).json();
+    expect(tokyo.form.localDate).toBe('2027-02-02');
+    expect(tokyo.dayTimeZone).toBe(TZ);
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/v1/checkin/2027-02-02',
+      headers: as(token),
+      payload: { clientId: randomUUID(), timeZone: 'Asia/Tokyo', answers: sleepAnswers() },
+    });
+    expect(res.statusCode).toBe(200);
+    // 3 Feb is still the future in Manila.
+    const future = await app.inject({
+      method: 'PUT',
+      url: '/v1/checkin/2027-02-03',
+      headers: as(token),
+      payload: { clientId: randomUUID(), timeZone: 'Asia/Tokyo', answers: sleepAnswers() },
+    });
+    expect(future.statusCode).toBe(400);
+    const row = await vault.selectFrom('checkin').select(['time_zone', 'reported_time_zone']).where('pid', '=', pid).executeTakeFirstOrThrow();
+    expect(row).toEqual({ time_zone: TZ, reported_time_zone: 'Asia/Tokyo' });
+
     const bad = await app.inject({ method: 'GET', url: '/v1/checkin/today?timeZone=Mars/Base', headers: as(token) });
     expect(bad.statusCode).toBe(400);
+  });
+
+  it('dayTimeZone "phone" switches to the phone zone without a code change', async () => {
+    const rules = content.checkinRules as { dayTimeZone: 'snapshot' | 'phone' };
+    rules.dayTimeZone = 'phone';
+    try {
+      ({ token, pid } = await signUpCapture());
+      await seedJourney(pid);
+      setManila('2027-02-02', '23:30');
+      const tokyo = (await app.inject({ method: 'GET', url: '/v1/checkin/today?timeZone=Asia/Tokyo', headers: as(token) })).json();
+      expect(tokyo.form.localDate).toBe('2027-02-03');
+      expect(tokyo.dayTimeZone).toBe('Asia/Tokyo');
+    } finally {
+      rules.dayTimeZone = 'snapshot';
+    }
   });
 
   it('stores answers sealed; a second check-in the same day edits the first (brief 6.1)', async () => {
@@ -259,6 +295,25 @@ describe('check-in API', () => {
     expect((await app.inject({ method: 'POST', url: '/v1/warnings/very_low_streak/close', headers: as(token) })).statusCode).toBe(204);
     expect((await app.inject({ method: 'GET', url: '/v1/warnings', headers: as(token) })).json()).toEqual({ warnings: [] });
     expect((await app.inject({ method: 'POST', url: '/v1/warnings/nope/close', headers: as(token) })).statusCode).toBe(404);
+  });
+
+  it('gives the phone what it needs to ask 6a offline: the rule and her last day ratings only (plan Q3)', async () => {
+    ({ token, pid } = await signUpCapture());
+    await seedJourney(pid);
+    for (const d of ['2027-02-02', '2027-02-03']) {
+      setManila(d);
+      await put(token, d, sleepAnswers({ dayRating: 'very_low' }));
+    }
+    setManila('2027-02-04');
+    const today = (await app.inject({ method: 'GET', url: `/v1/checkin/today?timeZone=${TZ}`, headers: as(token) })).json();
+    expect(today.offlineSafety).toEqual({
+      safetyRulesVersion: content.checkinSafetyRules.version,
+      veryLowStreak: { warning: 'very_low_streak', dayRatingAtMost: 0, length: 3, streakCounts: 'checkins', askSafetyQuestion: true },
+      recent: [
+        { localDate: '2027-02-02', dayRating: 0 },
+        { localDate: '2027-02-03', dayRating: 0 },
+      ],
+    });
   });
 
   it('pattern with one offer for a free user, capped at 2 in 7 days (brief 6.4)', async () => {

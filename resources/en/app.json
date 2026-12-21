@@ -7,6 +7,10 @@
     "fitsLife.quiet.options", "aboutYou.roles.options.none", "result.changeTopic", "footer",
     "result.save", "save.title", "save.termsBefore", "save.termsLink", "save.termsAnd", "save.privacyLink", "save.termsAfter", "save.reminder"
   ],
+  "_fromIvana": {
+    "_note": "Corrections Ivana sent on 17 Dec 2026 against Screen Copy v5.1 (list and status: docs/copy-corrections.md). Word for word; do not edit.",
+    "keys": ["save.reminderLegend", "save.reminder", "crisis.danger"]
+  },
   "appName": "LTW",
   "common": {
     "continue": "Continue",
@@ -110,8 +114,9 @@
       "label": "[PLACEHOLDER] What do you carry day to day?",
       "options": {
         "work": "[Placeholder] Work",
-        "caring_children": "[Placeholder] Caring for children",
-        "caring_parents": "[Placeholder] Caring for parents",
+        "children": "[Placeholder] Children",
+        "carer": "[Placeholder] Caring for a parent or relative",
+        "home": "[Placeholder] Home",
         "none": "None of these"
       }
     }
@@ -188,7 +193,7 @@
     "privacyLink": "Privacy notice",
     "termsAfter": ".",
     "marketingLabel": "[PLACEHOLDER] Send me news and offers from LTW by email.",
-    "reminderLegend": "[PLACEHOLDER] A daily reminder to check in",
+    "reminderLegend": "Want a gentle reminder to check in?",
     "reminder": { "morning": "Morning", "evening": "Evening", "none": "No thanks" },
     "reminderRequired": "[PLACEHOLDER] Please choose Morning, Evening or No thanks.",
     "submit": "[PLACEHOLDER] Save",
@@ -243,6 +248,12 @@
   "terms": {
     "title": "Terms",
     "body": "[PLACEHOLDER] Terms from counsel are not in this build yet."
+  },
+  "calmEnd": {
+    "_note": "Calm end of the Snapshot after 6a 'Yes' and Close (Ivana, 17 Dec 2026). Safety copy: needs Screen Copy and sign-off from the safety reviewer and Ivana.",
+    "title": "[PLACEHOLDER] Take care of yourself",
+    "body": "[PLACEHOLDER] We'll stop here for now. Your answers are kept on this phone, and you can carry on whenever you're ready.",
+    "supportLink": "Support"
   },
   "support": {
     "title": "Support",

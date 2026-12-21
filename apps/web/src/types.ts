@@ -40,6 +40,13 @@ export interface SnapshotDraft {
   /** Server decision after Mood (brief 8.2). */
   showSafetyQuestion?: boolean | undefined;
   safetyAnswer?: SafetyAnswer | undefined;
+  /** Server setting sent with the 6a decision: what "Close" on the crisis screen leads to. */
+  onCloseAfterYes?: 'calm_end' | 'result_without_step' | undefined;
+  /**
+   * The Snapshot ended on the calm screen after 6a "Yes" (Ivana, 17 Dec 2026). When she comes back
+   * she is on 6a again, and the server is asked first whether 6a still applies.
+   */
+  recheckSafety?: boolean | undefined;
   /** 6a "Yes" in this session: no step in this session (brief 8.2). */
   personalisationStoppedThisSession?: boolean | undefined;
   periods?: string | undefined;

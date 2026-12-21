@@ -1,0 +1,13 @@
+{
+  "version": "step-fallback-1.0.0",
+  "date": "2026-12-17",
+  "source": "LTW Developer Brief v1 (unified), section 5.4; Ivana, 17 Dec 2026 (correction 3 to Screen Copy v5.1: not sleep advice for everyone, the lighter version of an easy step from her topic)",
+  "note": "When no card passes the filters, the step engine returns this card for her topic, in its lighter version, with resources/en/step.json fallbackIntro above it. The engine never returns nothing (CLAUDE.md rule 6). Data, editable without a release. The step engine that reads this is not built yet.",
+  "cardVersion": "lighter",
+  "byTopic": {
+    "sleep": "C06",
+    "mood": "N1",
+    "focus": "N5",
+    "body": "C17"
+  }
+}

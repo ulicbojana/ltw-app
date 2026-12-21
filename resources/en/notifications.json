@@ -1,0 +1,6 @@
+{
+  "_source": "Text of notifications. Ivana, 17 Dec 2026 (plan Q7): no health content and no name, only this line. Used by the reminder sender (not built yet) for push; the service worker shows it as sent.",
+  "reminder": {
+    "title": "Time for your check-in"
+  }
+}

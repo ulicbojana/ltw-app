@@ -347,6 +347,26 @@ Each question was checked against the brief on 14 Dec 2026. "What the brief says
 | Q10 | Items from 12.4 whose dates have passed or are near, and that block parts of this plan: account screen name, Screen Copy v5.2, `medNote` + final card wording, safety values. Current status? | 12.4: account screen name — Ivana, 4 Dec; Screen Copy v5.2 — Ivana, 4 Dec; `medNote` and final card wording — Ivana, 18 Dec; crisis numbers, safety question, thresholds — safety reviewer, 18 Dec. | **Open.** The brief gives owners and dates, not status; the brief cannot answer whether they were delivered. | Ivana, safety reviewer |
 | Q11 | Still open from the Snapshot module (README): screen-13 tie without her topic; order of "her words"; pattern/links when personalisation stops; 9a role ids. | See the README, which quotes the brief for each one (4.1, 4.2, 4.4, 8.2). | **All four open.** | Ivana |
 
+### 12.1 Answers from Ivana (17 Dec 2026)
+
+Ivana answered Q1–Q11 on 17 Dec 2026. Where she wrote "temporary" or "proposal", the value is built as a setting that can change without a release. "Built" points to the code; "Waits" says what is still needed.
+
+| # | Answer | Status |
+|---|---|---|
+| Q1 | Repo on the developer's account, or on Land8's account if there is one. For Rastko. | **Open (Rastko).** The repo stays where it is for now. |
+| Q2 | The decision record travels with the result to the phone and is sent to the server only on saving (screen 16), together with the answers. If she does not save, nothing stays. | **Decided, not built.** Needs the Snapshot upload on screen 16 (still also waits on DM-1). `/v1/snapshot/score` keeps storing nothing. |
+| Q3 | The phone itself checks "three days Very low" from the check-ins kept on it and asks 6a straight away, also without internet. | **Built.** `packages/engine/src/checkin/streak.ts` (one pure function for server and phone), `offlineSafety` in `GET /v1/checkin/today`, `apps/web/src/outbox.ts`. An offline 6a answer is sent right after its check-in syncs. This is the one rule that runs on the phone (CLAUDE.md rule 11 otherwise holds). |
+| Q4 | Analytics carries the topic only. Reasons and cards stay in the protected part of the database; the team sees them only through aggregate reports. | **Decided.** `apps/web/src/analytics.ts` sends no answers, reasons or cards. `step_shown` / `step_rejected` and `pattern_shown` (brief 11.1) will carry the topic only when they are built. |
+| Q5 | Proposal: the console shows the user's code (pid), date, rules version, chosen card, the rule or filter that decided, and the points total. Never statements or answers. Ivana and the developer see decision records; the safety reviewer only safety events; Rastko content and settings. Two-step sign-in; every opening of a record is logged. | **Proposal, not built.** The admin console is not started. |
+| Q6 | Days and reminders follow the zone where she did the Snapshot. Store the phone's zone with every check-in, so the app can switch to the phone's zone later if women complain. | **Built for days.** `dayTimeZone` in `content/checkin-rules.json` (`snapshot` / `phone`), vault migration 0002 (`checkin.reported_time_zone`). The reminder sender (not built) must use the same zone. |
+| Q7 | Push without any health content and without a name: only "Time for your check-in". | **Built as copy.** `resources/en/notifications.json`. The reminder sender is not built yet. |
+| Q8 | Safety events shown in aggregate by default. The flow per user code only when a specific case is checked, and every such opening is logged. | **Decided, not built** (admin console). |
+| Q9 | (Answered by the brief.) | — |
+| Q10 | The dates in 12.4 no longer apply; nothing blocks: build everything as settings with temporary values. Crisis numbers, the safety question and thresholds: temporarily as in Screen Copy v5.1 and the brief. Screen 18 stays "Home". `medNote` is in the card JSON. Go/no-go depends on the four numbers in 11.1; limits come later; a simple overview of the four numbers if not hard. | **Decided.** Safety values stay [PROVISIONAL] settings. Screen Copy v5.1 is still not in the repo, so its crisis numbers and the 6a wording cannot be copied yet. The four-number overview needs the analytics events endpoint first (not built). |
+| Q11 | S1–S4, see README questions 1–4. | **Built.** `framing`, `herWords`, `roles` in `content/snapshot-rules.json`; `afterSafetyYes` in `content/safety-snapshot.json`. |
+
+Copy corrections to Screen Copy v5.1 from the same message: `docs/copy-corrections.md`.
+
 Items the brief already marks [OPEN] / [PROVISIONAL] and this plan only leaves room for: data region; prices in PHP/MYR; founders' offer; go/no-go criteria; refund and cancel wording; deletion period; all safety thresholds, texts and crisis numbers; the "≥ 2 points" review threshold; account screen name.
 
 ---

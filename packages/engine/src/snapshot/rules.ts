@@ -1,4 +1,5 @@
 import {
+  AFTER_SAFETY_YES_CLOSE,
   SCALE_ANSWERS,
   TOPIC_IDS,
   type Condition,
@@ -150,10 +151,36 @@ export function parseSnapshotRules(raw: unknown): SnapshotRules {
     }
   }
 
-  if (!isScaleAnswer(raw.herWordsMinAnswer)) fail('herWordsMinAnswer must be a scale answer');
+  const topicOrderList = (v: unknown, path: string): TopicId[] => {
+    if (!Array.isArray(v) || v.length !== topics.length || !v.every(isTopic) || new Set(v).size !== v.length) {
+      fail(`${path} must list each topic once`);
+    }
+    return v as TopicId[];
+  };
+
+  const hw = raw.herWords;
+  if (!isObject(hw)) fail('herWords must be an object');
+  if (typeof hw.max !== 'number' || !Number.isInteger(hw.max) || hw.max < 1) fail('herWords.max must be a positive integer');
+  if (!Array.isArray(hw.answers) || hw.answers.length === 0 || !hw.answers.every(isScaleAnswer) || new Set(hw.answers).size !== hw.answers.length) {
+    fail('herWords.answers must be a non-empty list of scale answers');
+  }
+  const hwAnswers = hw.answers as SnapshotRules['herWords']['answers'];
+  for (let i = 1; i < hwAnswers.length; i++) {
+    if (answerPoints[hwAnswers[i]!] >= answerPoints[hwAnswers[i - 1]!]) fail('herWords.answers must go from strongest to weakest');
+  }
+  const herWords = { max: hw.max, answers: hwAnswers, tieOrder: topicOrderList(hw.tieOrder, 'herWords.tieOrder') };
+
+  const fr = raw.framing;
+  if (!isObject(fr)) fail('framing must be an object');
+  if (!isScaleAnswer(fr.countAnswer)) fail('framing.countAnswer must be a scale answer');
+  const framing = { countAnswer: fr.countAnswer, tieOrder: topicOrderList(fr.tieOrder, 'framing.tieOrder') };
 
   if (!isObject(raw.roles)) fail('roles must be an object');
   const noneId = requireString(raw.roles.noneId, 'roles.noneId');
+  if (!Array.isArray(raw.roles.ids) || raw.roles.ids.length === 0) fail('roles.ids must be a non-empty array');
+  const roleIds = raw.roles.ids.map((r, i) => requireString(r, `roles.ids[${i}]`));
+  if (new Set(roleIds).size !== roleIds.length) fail('roles.ids has duplicates');
+  if (!roleIds.includes(noneId)) fail('roles.ids must include roles.noneId');
 
   const patterns = validateRuleList(raw.patterns, statementIds, 'patterns');
   // The scorer must always return a pattern ("Otherwise" in 4.3).
@@ -174,8 +201,9 @@ export function parseSnapshotRules(raw: unknown): SnapshotRules {
     answerPoints,
     preferNotToSay: { allowedFor: pnts.allowedFor as StatementId[], points: pnts.points },
     areaWords,
-    herWordsMinAnswer: raw.herWordsMinAnswer,
-    roles: { noneId },
+    herWords,
+    framing,
+    roles: { ids: roleIds, noneId },
     patterns,
     maxLinks: raw.maxLinks,
     links,
@@ -187,6 +215,10 @@ export function parseSnapshotSafetyRules(raw: unknown, snapshotRules: SnapshotRu
   if (!isObject(raw)) fail('safety rules must be an object');
   const statementIds = new Set(Object.values(snapshotRules.statements).flat());
   if (!isObject(raw.rules)) fail('safety rules need a rules object');
+  const after = raw.afterSafetyYes;
+  if (!isObject(after) || !(AFTER_SAFETY_YES_CLOSE as readonly unknown[]).includes(after.onClose)) {
+    fail(`safety.afterSafetyYes.onClose must be one of ${AFTER_SAFETY_YES_CLOSE.join(', ')}`);
+  }
   return {
     version: requireString(raw.version, 'safety.version'),
     date: requireString(raw.date, 'safety.date'),
@@ -195,5 +227,6 @@ export function parseSnapshotSafetyRules(raw: unknown, snapshotRules: SnapshotRu
       showSafetyQuestion: validateCondition(raw.rules.showSafetyQuestion, statementIds, 'safety.rules.showSafetyQuestion'),
       stopPersonalisation: validateCondition(raw.rules.stopPersonalisation, statementIds, 'safety.rules.stopPersonalisation'),
     },
+    afterSafetyYes: { onClose: after.onClose as SnapshotSafetyRules['afterSafetyYes']['onClose'] },
   };
 }

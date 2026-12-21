@@ -68,6 +68,14 @@ const score: ScoreResponse = {
   links: ['not_yourself_and_doubting'],
 };
 
+function offlineSafety(recent: { localDate: string; dayRating: number }[] = []) {
+  return {
+    safetyRulesVersion: 'safety-checkin-test',
+    veryLowStreak: { warning: 'very_low_streak', dayRatingAtMost: 0, length: 3, streakCounts: 'checkins' as const, askSafetyQuestion: true },
+    recent,
+  };
+}
+
 function fakeApi(over: Partial<Api> = {}): Api & { calls: string[] } {
   const calls: string[] = [];
   return {
@@ -82,7 +90,11 @@ function fakeApi(over: Partial<Api> = {}): Api & { calls: string[] } {
       const m3 = b.answers.m3;
       return {
         stored: false as const,
-        safety: { safetyRulesVersion: 's', showSafetyQuestion: m3 === undefined ? null : m3 === 'often' || m3 === 'almostAlways' },
+        safety: {
+          safetyRulesVersion: 's',
+          showSafetyQuestion: m3 === undefined ? null : m3 === 'often' || m3 === 'almostAlways',
+          onCloseAfterYes: 'calm_end' as const,
+        },
         rulesVersion: 'r',
         askQuietPlace: b.answers.s2 === undefined ? null : true,
       };
@@ -133,7 +145,7 @@ function fakeApi(over: Partial<Api> = {}): Api & { calls: string[] } {
     }),
     checkinToday: vi.fn(async () => {
       calls.push('checkinToday');
-      return { form: sleepForm, saved: null };
+      return { form: sleepForm, saved: null, dayTimeZone: 'Asia/Manila', offlineSafety: offlineSafety() };
     }),
     saveCheckin: vi.fn(async (_t: string, localDate: string) => {
       calls.push('saveCheckin');
@@ -233,8 +245,70 @@ describe('entry and exits (brief 8.1, CLAUDE.md rule 9)', () => {
 });
 
 describe('Snapshot journey', () => {
-  it('asks 6a after Mood, opens the crisis screen on "Yes", then shows the result with safety first', async () => {
+  it('6a "Yes" with the calm end: crisis screen, then a calm screen with Support only; coming back asks 6a again', async () => {
     const api = fakeApi();
+    render(<App api={api} storage={localStorage} />);
+    await throughConsentAndSafetyCheck(localStorage);
+    tick(t('snapshot.topics.mood'));
+    cont();
+    answerTopic('often');
+    cont();
+    await waitFor(() => expect(heading()).toBe(t('safetyQuestion.title')));
+    tick(t('safetyQuestion.options.yes'));
+    cont();
+    await waitFor(() => expect(heading()).toBe(t('crisis.title')));
+    expect(document.querySelectorAll('a[href^="tel:"]').length).toBeGreaterThan(0);
+    click(t('crisis.close'));
+    await waitFor(() => expect(heading()).toBe(t('calmEnd.title')));
+    // Nothing else: no continue, no result, no step, no offer.
+    expect(screen.queryByText(t('common.continue'))).toBeNull();
+    expect(api.score).not.toHaveBeenCalled();
+    expect(screen.getByText(t('calmEnd.supportLink'))).toBeTruthy();
+    // Her answers stay on the phone, on 6a, without the "Yes".
+    const saved = JSON.parse(localStorage.getItem(DRAFT_KEY)!) as SnapshotDraft;
+    expect(saved.screen).toBe('safetyQuestion');
+    expect(saved.safetyAnswer).toBeUndefined();
+    expect(saved.answers.m3).toBe('often');
+
+    // She comes back: the server is asked again and 6a still applies.
+    cleanup();
+    const checksBefore = (api.checks as ReturnType<typeof vi.fn>).mock.calls.length;
+    render(<App api={api} storage={localStorage} />);
+    await waitFor(() => expect((api.checks as ReturnType<typeof vi.fn>).mock.calls.length).toBe(checksBefore + 1));
+    expect(heading()).toBe(t('safetyQuestion.title'));
+    tick(t('safetyQuestion.options.no'));
+    cont();
+    await waitFor(() => expect(heading()).toBe(t('snapshot.topics.sleep')));
+  });
+
+  it('coming back after the calm end skips 6a when it no longer applies', async () => {
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        ...emptyDraft(),
+        screen: 'safetyQuestion',
+        history: ['welcome', 'consent', 'safetyCheck', 'topic', 'statements:mood'],
+        consentHealth: true,
+        age: 47,
+        safetyNone: true,
+        chosenTopic: 'mood',
+        answers: { m1: 'never', m2: 'never', m3: 'sometimes', m4: 'never' },
+        showSafetyQuestion: true,
+        recheckSafety: true,
+      } satisfies SnapshotDraft),
+    );
+    render(<App api={fakeApi()} storage={localStorage} />);
+    await waitFor(() => expect(heading()).toBe(t('snapshot.topics.sleep')));
+  });
+
+  it('asks 6a after Mood, opens the crisis screen on "Yes", then shows the result with safety first (result without step setting)', async () => {
+    const base = fakeApi();
+    const api = fakeApi({
+      checks: vi.fn(async (b: Parameters<Api['checks']>[0]) => {
+        const r = await base.checks(b);
+        return { ...r, safety: { ...r.safety, onCloseAfterYes: 'result_without_step' as const } };
+      }),
+    });
     render(<App api={api} storage={localStorage} />);
     await throughConsentAndSafetyCheck(localStorage);
 
@@ -724,9 +798,93 @@ describe('daily check-in (screens 19-21; brief 6.1, 8.3, 8.4)', () => {
     expect(api.saveCheckin).toHaveBeenCalledTimes(2);
   });
 
+  it('offline, third "Very low" in a row: the phone asks 6a at once; the answer follows the check-in (plan Q3)', async () => {
+    let online = true;
+    const api = fakeApi({
+      checkinToday: vi.fn(async () => {
+        if (!online) throw new ApiError('offline', 'network');
+        return {
+          form: sleepForm,
+          saved: null,
+          dayTimeZone: 'Asia/Manila',
+          offlineSafety: offlineSafety([
+            { localDate: '2027-01-31', dayRating: 0 },
+            { localDate: '2027-02-01', dayRating: 0 },
+          ]),
+        };
+      }),
+      saveCheckin: vi.fn(async (_t: string, localDate: string) => {
+        if (!online) throw new ApiError('offline', 'network');
+        return {
+          stored: true as const,
+          localDate,
+          dayNumber: 2,
+          edited: false,
+          after: { safety: { askSafetyQuestion: true, warnings: ['very_low_streak'] }, pattern: null, offer: false },
+        };
+      }),
+    });
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.title')));
+    online = false;
+    fillSleep();
+    tick(t('checkin.dayRating.options.very_low'));
+    click(t('checkin.save'));
+    // No internet, yet the warning and 6a come straight away.
+    await waitFor(() => expect(screen.getByText(t('checkin.warnings.very_low_streak'))).toBeTruthy());
+    expect(screen.getByText(t('safetyQuestion.question'))).toBeTruthy();
+    tick(t('safetyQuestion.options.yes'));
+    cont();
+    // The crisis screen opens offline, with the built-in numbers.
+    await waitFor(() => expect(heading()).toBe(t('crisis.title')));
+    expect(document.querySelectorAll('a[href^="tel:"]').length).toBeGreaterThan(0);
+    expect(api.safetyQuestion).not.toHaveBeenCalled();
+
+    // Back online: the check-in syncs first, then her answer; 6a is not asked a second time.
+    online = true;
+    dispatchEvent(new Event('online'));
+    await waitFor(() => expect(api.safetyQuestion).toHaveBeenCalledWith('access-2', '2027-02-02', 'yes'));
+    const save = api.saveCheckin as ReturnType<typeof vi.fn>;
+    const lastSave = save.mock.invocationCallOrder[save.mock.invocationCallOrder.length - 1]!;
+    expect(lastSave).toBeLessThan((api.safetyQuestion as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!);
+    await waitFor(() => expect(localStorage.getItem(OUTBOX_KEY)).toBeNull());
+    expect(localStorage.getItem('ltw.safetyAnswerOutbox.v1')).toBeNull();
+  });
+
+  it('offline, a "Very low" that is not the third in a row asks nothing extra', async () => {
+    let online = true;
+    const api = fakeApi({
+      checkinToday: vi.fn(async () => ({
+        form: sleepForm,
+        saved: null,
+        dayTimeZone: 'Asia/Manila',
+        offlineSafety: offlineSafety([{ localDate: '2027-02-01', dayRating: 0 }]),
+      })),
+      saveCheckin: vi.fn(async () => {
+        if (!online) throw new ApiError('offline', 'network');
+        throw new Error('not reached');
+      }),
+    });
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.title')));
+    online = false;
+    fillSleep();
+    tick(t('checkin.dayRating.options.very_low'));
+    click(t('checkin.save'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.queued.title')));
+    expect(screen.queryByText(t('safetyQuestion.question'))).toBeNull();
+  });
+
   it('a second check-in the same day opens with her answers', async () => {
     const api = fakeApi({
-      checkinToday: vi.fn(async () => ({ form: sleepForm, saved: { dayRating: 'good', tried: 'no', barrier: 'time', topicAnswer: 'ok', wakings: 'no' } })),
+      checkinToday: vi.fn(async () => ({
+        form: sleepForm,
+        saved: { dayRating: 'good', tried: 'no', barrier: 'time', topicAnswer: 'ok', wakings: 'no' },
+        dayTimeZone: 'Asia/Manila',
+        offlineSafety: offlineSafety(),
+      })),
     });
     await signedInAccount(api);
     click(t('checkin.open'));
