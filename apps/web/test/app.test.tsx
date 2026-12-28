@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/pr
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.js';
 import { ApiError, type Api, type CheckinForm } from '../src/api.js';
-import { FORM_KEY, OUTBOX_KEY } from '../src/outbox.js';
+import { FORM_KEY, OUTBOX_KEY, SAFETY_OUTBOX_KEY } from '../src/outbox.js';
 import { setAnalyticsSender } from '../src/analytics.js';
 import { t } from '../src/copy.js';
 import { DRAFT_KEY } from '../src/storage.js';
@@ -59,11 +59,12 @@ const sleepForm: CheckinForm = {
 
 const score: ScoreResponse = {
   stored: false,
-  safety: { safetyRulesVersion: 'safety-test', showSafetyQuestion: true, personalisationStopped: true },
+  safety: { safetyRulesVersion: 'safety-test', showSafetyQuestion: true, doctorWarning: true },
   rulesVersion: 'rules-test',
   topicOrder: ['mood', 'sleep', 'focus', 'body'],
   areaWords: { mood: 'a_lot', sleep: 'a_little', focus: 'not_much', body: 'quite_a_bit' },
   herWords: ['m3', 'm4'],
+  mostOften: { mood: 'm3', sleep: null, focus: null, body: 'b2' },
   unanswered: [],
   pattern: 'stretched_thin',
   links: ['not_yourself_and_doubting'],
@@ -72,11 +73,12 @@ const score: ScoreResponse = {
   record: 'v1.sealed-1',
 };
 
-function offlineSafety(recent: { localDate: string; dayRating: number }[] = []) {
+function offlineSafety(recent: { localDate: string; dayRating: number }[] = [], lastSafetyQuestionOn: string | null = null) {
   return {
     safetyRulesVersion: 'safety-checkin-test',
-    veryLowStreak: { warning: 'very_low_streak', dayRatingAtMost: 0, length: 3, streakCounts: 'checkins' as const, askSafetyQuestion: true },
+    veryLowStreak: { warning: 'very_low_streak', dayRatingAtMost: 0, length: 3, withinDays: 7, askSafetyQuestion: true, safetyQuestionRepeatDays: 7 },
     recent,
+    lastSafetyQuestionOn,
   };
 }
 
@@ -159,9 +161,8 @@ function fakeApi(over: Partial<Api> = {}): Api & { calls: string[] } {
       calls.push('saveCheckin');
       return { stored: true as const, localDate, dayNumber: 2, edited: false, after: { safety: { askSafetyQuestion: false, warnings: [] }, pattern: null, offer: false } };
     }),
-    safetyQuestion: vi.fn(async (_t: string, _d: string, answer: string) => {
+    safetyQuestion: vi.fn(async () => {
       calls.push('safetyQuestion');
-      return { crisis: answer === 'yes' };
     }),
     warnings: vi.fn(async () => {
       calls.push('warnings');
@@ -180,6 +181,10 @@ function fakeApi(over: Partial<Api> = {}): Api & { calls: string[] } {
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const tick = (label: string) => fireEvent.click(screen.getByLabelText(label));
 const cont = () => click(t('common.continue'));
+/** The line above the title, for example "Part 1 of 4 · Mood & anxiety". */
+const eyebrow = () => document.querySelector('.eyebrow')?.textContent;
+const part = (n: number, topic: string) => t('statements.part', { n: String(n), topic: t(`snapshot.topics.${topic}`) });
+const topicOption = (topic: string) => `${t(`snapshot.topics.${topic}`)} ${t(`topic.subtitles.${topic}`)}`;
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
 /** Answers every statement on the current topic screen with one answer. */
@@ -195,12 +200,11 @@ function answerTopic(answer: string) {
 
 async function throughConsentAndSafetyCheck(storage: Storage) {
   click(t('welcome.start'));
-  fireEvent.input(screen.getByLabelText(t('consent.ageLabel')), { target: { value: '47' } });
+  fireEvent.input(screen.getByLabelText(t('consent.title')), { target: { value: '47' } });
   tick(t('consent.healthLabel'));
   cont();
   await waitFor(() => expect(heading()).toBe(t('safetyCheck.title')));
-  tick(t('safetyCheck.none'));
-  cont();
+  click(t('safetyCheck.none'));
   await waitFor(() => expect(heading()).toBe(t('topic.title')));
   return storage;
 }
@@ -218,17 +222,34 @@ describe('entry and exits (brief 8.1, CLAUDE.md rule 9)', () => {
   it('has no way forward without consent', () => {
     render(<App api={fakeApi()} storage={localStorage} />);
     click(t('welcome.start'));
-    fireEvent.input(screen.getByLabelText(t('consent.ageLabel')), { target: { value: '47' } });
+    fireEvent.input(screen.getByLabelText(t('consent.title')), { target: { value: '47' } });
+    const button = () => screen.getByRole('button', { name: t('common.continue') }) as HTMLButtonElement;
+    expect(button().disabled).toBe(true);
+    tick(t('consent.healthLabel'));
+    expect(button().disabled).toBe(false);
+    expect(heading()).toBe(t('consent.title'));
+  });
+
+  it('screen 2: the − / + buttons change the age; an empty age does not go on', () => {
+    render(<App api={fakeApi()} storage={localStorage} />);
+    click(t('welcome.start'));
+    tick(t('consent.healthLabel'));
     cont();
     expect(screen.getByRole('alert').textContent).toBe(t('common.required'));
-    expect(heading()).toBe(t('consent.title'));
+    const age = () => (screen.getByLabelText(t('consent.title')) as HTMLInputElement).value;
+    click(t('consent.ageMore'));
+    expect(age()).toBe('38');
+    click(t('consent.ageMore'));
+    click(t('consent.ageMore'));
+    click(t('consent.ageLess'));
+    expect(age()).toBe('39');
   });
 
   it('age exit clears local answers and logs only exit_shown with its type', async () => {
     const api = fakeApi();
     render(<App api={api} storage={localStorage} />);
     click(t('welcome.start'));
-    fireEvent.input(screen.getByLabelText(t('consent.ageLabel')), { target: { value: '30' } });
+    fireEvent.input(screen.getByLabelText(t('consent.title')), { target: { value: '30' } });
     tick(t('consent.healthLabel'));
     expect(localStorage.getItem(DRAFT_KEY)).not.toBeNull();
     cont();
@@ -240,11 +261,11 @@ describe('entry and exits (brief 8.1, CLAUDE.md rule 9)', () => {
   it('a ticked safety-check item exits and clears everything', async () => {
     render(<App api={fakeApi()} storage={localStorage} />);
     click(t('welcome.start'));
-    fireEvent.input(screen.getByLabelText(t('consent.ageLabel')), { target: { value: '47' } });
+    fireEvent.input(screen.getByLabelText(t('consent.title')), { target: { value: '47' } });
     tick(t('consent.healthLabel'));
     cont();
     await waitFor(() => expect(heading()).toBe(t('safetyCheck.title')));
-    tick(t('safetyCheck.items.new_lump'));
+    tick(t('safetyCheck.items.weight_loss_or_lump'));
     cont();
     await waitFor(() => expect(heading()).toBe(t('exit.see_doctor_first.title')));
     expect(localStorage.length).toBe(0);
@@ -257,7 +278,7 @@ describe('Snapshot journey', () => {
     const api = fakeApi();
     render(<App api={api} storage={localStorage} />);
     await throughConsentAndSafetyCheck(localStorage);
-    tick(t('snapshot.topics.mood'));
+    tick(topicOption('mood'));
     cont();
     answerTopic('often');
     cont();
@@ -286,7 +307,7 @@ describe('Snapshot journey', () => {
     expect(heading()).toBe(t('safetyQuestion.title'));
     tick(t('safetyQuestion.options.no'));
     cont();
-    await waitFor(() => expect(heading()).toBe(t('snapshot.topics.sleep')));
+    await waitFor(() => expect(eyebrow()).toBe(part(2, 'sleep')));
   });
 
   it('coming back after the calm end skips 6a when it no longer applies', async () => {
@@ -306,7 +327,7 @@ describe('Snapshot journey', () => {
       } satisfies SnapshotDraft),
     );
     render(<App api={fakeApi()} storage={localStorage} />);
-    await waitFor(() => expect(heading()).toBe(t('snapshot.topics.sleep')));
+    await waitFor(() => expect(eyebrow()).toBe(part(2, 'sleep')));
   });
 
   it('asks 6a after Mood, opens the crisis screen on "Yes", then shows the result with safety first (result without step setting)', async () => {
@@ -320,9 +341,9 @@ describe('Snapshot journey', () => {
     render(<App api={api} storage={localStorage} />);
     await throughConsentAndSafetyCheck(localStorage);
 
-    tick(t('snapshot.topics.mood'));
+    tick(topicOption('mood'));
     cont();
-    expect(heading()).toBe(t('snapshot.topics.mood'));
+    expect(eyebrow()).toBe(part(1, 'mood'));
     answerTopic('almostAlways');
     cont();
     await waitFor(() => expect(heading()).toBe(t('safetyQuestion.title')));
@@ -331,11 +352,11 @@ describe('Snapshot journey', () => {
     cont();
     await waitFor(() => expect(heading()).toBe(t('crisis.title')));
     // Never blank: the emergency number from the built-in list is shown.
-    expect(screen.getByText(t('crisis.free'))).toBeTruthy();
+    expect(screen.getByText(t('crisis.body'))).toBeTruthy();
     expect(document.querySelectorAll('a[href^="tel:"]').length).toBeGreaterThan(0);
     // happy-dom's history.back is async; the popstate closes the crisis screen.
     click(t('crisis.close'));
-    await waitFor(() => expect(heading()).toBe(t('snapshot.topics.sleep')));
+    await waitFor(() => expect(eyebrow()).toBe(part(2, 'sleep')));
 
     for (const _ of ['sleep', 'focus', 'body']) {
       answerTopic('never');
@@ -356,13 +377,16 @@ describe('Snapshot journey', () => {
     tick(t('fitsLife.time.options.5'));
     tick(t('fitsLife.energy.options.low'));
     tick(t('fitsLife.quiet.options.notReally'));
-    cont();
+    click(t('fitsLife.submit'));
 
     await waitFor(() => expect(screen.getByText(t('snapshot.patterns.stretched_thin.name'))).toBeTruthy());
     const text = document.body.textContent!;
     expect(text.indexOf(t('result.doctorWarning'))).toBeLessThan(text.indexOf(t('snapshot.patterns.stretched_thin.name')));
     expect(text).toContain(t('snapshot.areaWords.a_lot'));
     expect(text).toContain(t('snapshot.statements.m3'));
+    expect(text).toContain('Most often, I feel low or tearful.');
+    expect(text).toContain('Most often, my joints or muscles ache.');
+    expect(screen.getByText(t('result.startingHere')).closest('dt')!.textContent).toContain(t('snapshot.topics.mood'));
     expect(text).toContain(t('snapshot.links.not_yourself_and_doubting'));
     // Words only, never numbers (no topic scores are sent or shown).
     expect(text).not.toMatch(/\b(1[0-2]|[0-9]) ?\/ ?12\b/);
@@ -376,13 +400,13 @@ describe('Snapshot journey', () => {
   it('keeps progress after a refresh (brief 4.1)', async () => {
     render(<App api={fakeApi()} storage={localStorage} />);
     await throughConsentAndSafetyCheck(localStorage);
-    tick(t('snapshot.topics.sleep'));
+    tick(topicOption('sleep'));
     cont();
     cleanup();
     render(<App api={fakeApi()} storage={localStorage} />);
-    expect(heading()).toBe(t('snapshot.topics.sleep'));
+    expect(eyebrow()).toBe(part(1, 'sleep'));
     click(t('common.back'));
-    expect((screen.getByLabelText(t('snapshot.topics.sleep')) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText(topicOption('sleep')) as HTMLInputElement).checked).toBe(true);
   });
 
   it('offline: stays on the screen with a retry message, never guesses 6a', async () => {
@@ -393,12 +417,12 @@ describe('Snapshot journey', () => {
     });
     render(<App api={api} storage={localStorage} />);
     await throughConsentAndSafetyCheck(localStorage);
-    tick(t('snapshot.topics.mood'));
+    tick(topicOption('mood'));
     cont();
     answerTopic('often');
     cont();
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(t('common.offline')));
-    expect(heading()).toBe(t('snapshot.topics.mood'));
+    expect(eyebrow()).toBe(part(1, 'mood'));
   });
 });
 
@@ -419,7 +443,7 @@ describe('screen 16 and sign-in (brief 9.4)', () => {
       chosenTopic: 'mood',
       answers: { m1: 'often' },
       roles: ['none'],
-      periods: 'irregular',
+      periods: 'changing',
       medicines: ['hrt'],
       tried: { writing: 'helped', supplements: null },
       time: '15',
@@ -489,7 +513,7 @@ describe('screen 16 and sign-in (brief 9.4)', () => {
       chosenTopic: 'mood',
       answers: { m1: 'often' },
       roles: ['none'],
-      periods: 'irregular',
+      periods: 'changing',
       treatments: ['hrt'],
       tried: { writing: 'helped', supplements: null },
       fitsLife: { minutes: 15, energy: 'low', quietPlace: false },
@@ -506,7 +530,7 @@ describe('screen 16 and sign-in (brief 9.4)', () => {
   };
 
   it('if the connection drops after the account is created, the Snapshot waits and is sent when it returns', async () => {
-    openSaveLink();
+    openSaveLink({ safetyAnswer: 'no' });
     let online = false;
     const api = fakeApi({
       saveSnapshot: vi.fn(async () => {
@@ -518,6 +542,8 @@ describe('screen 16 and sign-in (brief 9.4)', () => {
     await waitFor(() => expect(api.saveSnapshot).toHaveBeenCalledTimes(1));
     expect(heading()).toBe(t('account.title'));
     expect(JSON.parse(localStorage.getItem(SAVED_SNAPSHOT_KEY)!).answers).toEqual({ m1: 'often' });
+    // Her answer to 6a is not kept with the Snapshot (Ivana, 28 Dec 2026).
+    expect(JSON.parse(localStorage.getItem(SAVED_SNAPSHOT_KEY)!)).not.toHaveProperty('safetyAnswer');
     online = true;
     dispatchEvent(new Event('online'));
     await waitFor(() => expect(localStorage.getItem(SAVED_SNAPSHOT_KEY)).toBeNull());
@@ -637,7 +663,7 @@ describe('screen 16 and sign-in (brief 9.4)', () => {
     localStorage.setItem(PENDING_SAVE_KEY, JSON.stringify({ email: 'x@example.com' }));
     render(<App api={fakeApi()} storage={localStorage} />);
     click(t('welcome.start'));
-    fill(t('consent.ageLabel'), '30');
+    fill(t('consent.title'), '30');
     tick(t('consent.healthLabel'));
     cont();
     await waitFor(() => expect(heading()).toBe(t('exit.age.title')));
@@ -823,6 +849,63 @@ describe('daily check-in (screens 19-21; brief 6.1, 8.3, 8.4)', () => {
     expect(localStorage.getItem(OUTBOX_KEY)).toBeNull();
     expect(localStorage.getItem(FORM_KEY)).not.toBeNull();
     expect(events).toContainEqual({ name: 'checkin_completed', day: 2, fromReminder: false });
+    expect(eyebrow()).toBe(t('checkin.after.eyebrow'));
+    expect(screen.getByText(t('checkin.after.tried'))).toBeTruthy();
+  });
+
+  it('the crisis screen opens at once after "Yes", also when the server does not answer; the event waits', async () => {
+    let up = false;
+    const api = fakeApi({
+      saveCheckin: vi.fn(async (_t: string, localDate: string) => ({
+        stored: true as const,
+        localDate,
+        dayNumber: 4,
+        edited: false,
+        after: { safety: { askSafetyQuestion: true, warnings: [] }, pattern: null, offer: false },
+      })),
+      safetyQuestion: vi.fn(async () => {
+        if (!up) throw new ApiError('server', 'status 500', undefined, 500);
+      }),
+    });
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.title')));
+    fillSleep();
+    click(t('checkin.save'));
+    await waitFor(() => expect(heading()).toBe(t('safetyQuestion.title')));
+    tick(t('safetyQuestion.options.yes'));
+    cont();
+    await waitFor(() => expect(heading()).toBe(t('crisis.title')));
+    // What waits on the phone is the event, not her answer.
+    expect(JSON.parse(localStorage.getItem(SAFETY_OUTBOX_KEY)!)).toEqual({ '2027-02-02': { crisisShown: true } });
+    up = true;
+    dispatchEvent(new Event('online'));
+    await waitFor(() => expect(localStorage.getItem(SAFETY_OUTBOX_KEY)).toBeNull());
+  });
+
+  it('offline, 6a is not asked again in the same streak within 7 days (Ivana, 28 Dec 2026)', async () => {
+    const api = fakeApi({
+      checkinToday: vi.fn(async () => ({
+        form: sleepForm,
+        saved: null,
+        dayTimeZone: 'Asia/Manila',
+        offlineSafety: offlineSafety(
+          ['2027-01-30', '2027-01-31', '2027-02-01'].map((localDate) => ({ localDate, dayRating: 0 })),
+          '2027-02-01',
+        ),
+      })),
+      saveCheckin: vi.fn(async () => {
+        throw new ApiError('offline', 'network');
+      }),
+    });
+    await signedInAccount(api);
+    click(t('checkin.open'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.title')));
+    fillSleep();
+    tick(t('checkin.dayRating.options.very_low'));
+    click(t('checkin.save'));
+    await waitFor(() => expect(heading()).toBe(t('checkin.queued.title')));
+    expect(screen.queryByText(t('safetyQuestion.question'))).toBeNull();
   });
 
   it('safety first: 6a again before the pattern; "Yes" opens the crisis screen', async () => {
@@ -845,7 +928,8 @@ describe('daily check-in (screens 19-21; brief 6.1, 8.3, 8.4)', () => {
     tick(t('safetyQuestion.options.yes'));
     cont();
     await waitFor(() => expect(heading()).toBe(t('crisis.title')));
-    expect(api.safetyQuestion).toHaveBeenCalledWith('access-2', '2027-02-02', 'yes');
+    // Only that the crisis screen opened goes to the server, never the answer.
+    expect(api.safetyQuestion).toHaveBeenCalledWith('access-2', '2027-02-02', { crisisShown: true });
     expect(events).toContainEqual({ name: 'amber_shown', type: 'very_low_streak' });
   });
 
@@ -864,8 +948,8 @@ describe('daily check-in (screens 19-21; brief 6.1, 8.3, 8.4)', () => {
     await waitFor(() => expect(heading()).toBe(t('checkin.title')));
     fillSleep();
     click(t('checkin.save'));
-    await waitFor(() => expect(screen.getByText(t('checkin.pattern.follow'))).toBeTruthy());
-    expect(screen.getByText('3 of your last 4 nights, you woke up hot.')).toBeTruthy();
+    await waitFor(() => expect(heading()).toBe('3 of your last 4 nights, you woke up hot.'));
+    expect(screen.getByText(t('checkin.pattern.follow'))).toBeTruthy();
     expect(screen.getByText(t('checkin.offer.line'))).toBeTruthy();
   });
 
@@ -936,12 +1020,12 @@ describe('daily check-in (screens 19-21; brief 6.1, 8.3, 8.4)', () => {
     // Back online: the check-in syncs first, then her answer; 6a is not asked a second time.
     online = true;
     dispatchEvent(new Event('online'));
-    await waitFor(() => expect(api.safetyQuestion).toHaveBeenCalledWith('access-2', '2027-02-02', 'yes'));
+    await waitFor(() => expect(api.safetyQuestion).toHaveBeenCalledWith('access-2', '2027-02-02', { crisisShown: true }));
     const save = api.saveCheckin as ReturnType<typeof vi.fn>;
     const lastSave = save.mock.invocationCallOrder[save.mock.invocationCallOrder.length - 1]!;
     expect(lastSave).toBeLessThan((api.safetyQuestion as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!);
     await waitFor(() => expect(localStorage.getItem(OUTBOX_KEY)).toBeNull());
-    expect(localStorage.getItem('ltw.safetyAnswerOutbox.v1')).toBeNull();
+    await waitFor(() => expect(localStorage.getItem(SAFETY_OUTBOX_KEY)).toBeNull());
   });
 
   it('offline, a "Very low" that is not the third in a row asks nothing extra', async () => {
@@ -1002,7 +1086,7 @@ describe('daily check-in (screens 19-21; brief 6.1, 8.3, 8.4)', () => {
     await waitFor(() => expect(heading()).toBe(t('checkin.unusual.title')));
     expect(screen.getByRole('status').textContent).toContain(t('checkin.unusual.items.bleeding'));
     expect(api.unusual).toHaveBeenCalledWith('access-2', expect.objectContaining({ report: 'bleeding', fromCheckin: true }));
-    click(t('checkin.unusual.back'));
+    click(t('checkin.unusual.done'));
     await waitFor(() => expect(heading()).toBe(t('checkin.title')));
     expect((screen.getByLabelText(t('checkin.dayRating.options.low')) as HTMLInputElement).checked).toBe(true);
   });

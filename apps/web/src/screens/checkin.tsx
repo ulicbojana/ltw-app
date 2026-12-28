@@ -56,7 +56,6 @@ export function CheckinScreen(props: {
 
   return (
     <>
-      <p class="muted">{t('checkin.dayLabel', { day: String(form.dayNumber) })}</p>
       {props.editing && <p>{t('checkin.editing')}</p>}
 
       <ChoiceGroup legend={t('checkin.dayRating.question')} name="dayRating" options={opts(form.dayRating, 'checkin.dayRating.options')} value={a.dayRating} onChange={(v) => set({ dayRating: v })} />
@@ -86,7 +85,6 @@ export function CheckinScreen(props: {
       )}
 
       <div class="optional">
-        <p class="muted">{t('checkin.optional')}</p>
         {showReasons && (
           <CheckGroup
             legend={t(`checkin.reasons.question.${topic}`)}
@@ -109,7 +107,7 @@ export function CheckinScreen(props: {
         )}
         <CheckGroup
           legend={t('checkin.anythingElse.question')}
-          options={[...form.otherTopics.map((id) => ({ id, label: t(`checkin.topics.${id}`) })), ...opts(form.extras, 'checkin.anythingElse.extras')]}
+          options={[...opts(form.extras, 'checkin.anythingElse.extras'), ...form.otherTopics.map((id) => ({ id, label: t(`checkin.topics.${id}`) }))]}
           values={[...others.map((o) => o.topic), ...(a.unusualBleeding ? ['unusual_bleeding'] : [])]}
           onToggle={(id) => {
             if (id === 'unusual_bleeding') {
@@ -174,9 +172,27 @@ export function WarningList(props: { warnings: string[]; onClose?: (w: string) =
   );
 }
 
+/** The pattern sentence ("3 of your last 4 nights, you woke up hot."). */
+export function patternLine(p: NonNullable<AfterCheckin['pattern']>): string {
+  return t(p.unit === 'nights' ? 'checkin.pattern.lineNights' : 'checkin.pattern.lineDays', {
+    n: String(p.n),
+    m: String(p.m),
+    phrase: t(`checkin.pattern.phrase.${p.topic}.${p.reason}`),
+  });
+}
+
+/** Title of screen 20: the pattern when there is one, but a safety message always comes before it (CLAUDE.md rule 5). */
+export function afterTitle(after: AfterCheckin | null, safetyPending: boolean): string {
+  if (safetyPending) return t('safetyQuestion.title');
+  if (!after) return t('checkin.queued.title');
+  return after.pattern && after.safety.warnings.length === 0 ? patternLine(after.pattern) : t('checkin.after.title');
+}
+
 /** Screen 20. Safety first: warnings and the safety question, then the pattern, then the offer. */
 export function AfterCheckinScreen(props: {
   after: AfterCheckin | null;
+  /** Her answer to "Did you get to try [step]": Yes or Partly. null = not known here (sent later from the outbox). */
+  triedStep: boolean | null;
   /** 6a still to answer before anything else shows. */
   safetyPending: boolean;
   /** Offline: the warning the phone's own check found (plan Q3). */
@@ -221,17 +237,11 @@ export function AfterCheckinScreen(props: {
   const p = after.pattern;
   return (
     <>
-      <p>{t('checkin.after.saved')}</p>
       <WarningList warnings={after.safety.warnings} />
+      {!p && props.triedStep !== null && <p>{t(props.triedStep ? 'checkin.after.tried' : 'checkin.after.notTried')}</p>}
       {p && (
         <section class="pattern">
-          <p>
-            {t(p.unit === 'nights' ? 'checkin.pattern.lineNights' : 'checkin.pattern.lineDays', {
-              n: String(p.n),
-              m: String(p.m),
-              phrase: t(`checkin.pattern.phrase.${p.topic}.${p.reason}`),
-            })}
-          </p>
+          {after.safety.warnings.length > 0 && <h2>{patternLine(p)}</h2>}
           <p>{t('checkin.pattern.follow')}</p>
           {after.offer && <p>{t('checkin.offer.line')}</p>}
         </section>
@@ -256,6 +266,7 @@ function SafetyAgain(props: { busy: boolean; onAnswer: (a: 'yes' | 'no' | 'prefe
         value={value}
         onChange={setValue}
       />
+      <p class="muted">{t('safetyQuestion.note')}</p>
       <div class="actions">
         <PrimaryButton onClick={() => value && props.onAnswer(value as keyof typeof ids)} disabled={!value} busy={props.busy}>
           {t('common.continue')}
@@ -270,7 +281,6 @@ const UNUSUAL: readonly UnusualReport[] = ['bleeding', 'lump', 'weight_loss', 's
 /** Screen 21 (brief 8.4). Her step continues. */
 export function UnusualScreen(props: {
   initial?: UnusualReport | undefined;
-  fromCheckin: boolean;
   onReport: (r: UnusualReport) => void;
   onDone: () => void;
 }) {
@@ -278,7 +288,8 @@ export function UnusualScreen(props: {
   return (
     <>
       <ChoiceGroup
-        legend={t('checkin.unusual.lead')}
+        legend={t('checkin.unusual.title')}
+        hideLegend
         name="unusual"
         options={UNUSUAL.map((id) => ({ id, label: t(`checkin.unusual.items.${id}`) }))}
         value={choice}
@@ -295,7 +306,7 @@ export function UnusualScreen(props: {
         </p>
       )}
       <div class="actions">
-        <PrimaryButton onClick={props.onDone}>{props.fromCheckin ? t('checkin.unusual.back') : t('checkin.unusual.done')}</PrimaryButton>
+        <PrimaryButton onClick={props.onDone}>{t('checkin.unusual.done')}</PrimaryButton>
       </div>
     </>
   );

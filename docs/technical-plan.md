@@ -156,7 +156,7 @@ Day numbers count from 1 everywhere (CLAUDE.md rule 1). Every engine-produced ro
 
 | Table | Key fields | Notes |
 |---|---|---|
-| `snapshot` | `id`, `pid`, `completed_local_date` (= day 1), `answers_enc`, `topic_scores`, `pattern_id`, `link_ids`, `chosen_topic`, `meds_enc` (9b), `tried_enc` (10), `fits_life` (time, energy, quiet place), `content_version`, `safety_content_version` | Answers to 9b are used only for the treatment note (brief 4.5). |
+| `snapshot` | `id`, `pid`, `completed_local_date`, `day1_local_date` (= day 1, the day she saved her account), `answers_enc`, `topic_scores`, `pattern_id`, `link_ids`, `chosen_topic`, `meds_enc` (9b), `tried_enc` (10), `fits_life` (time, energy, quiet place), `content_version`, `safety_content_version` | Answers to 9b are used only for the treatment note (brief 4.5). |
 | `step` | `id`, `pid`, `card_id`, `version` (lighter / standard / next), `start_local_date`, `end_local_date`, `outcome`, `reason_key`, `status` (active / rejected / set_aside / ended), `decision_log_id` | |
 | `card_rejection` | `pid`, `card_id`, `kind` (tried_before / not_for_me / set_aside_after_review), `at` | Filter input (brief 5.2). |
 | `checkin` | `id`, `pid`, `local_date`, `day_number`, `topic`, `day_rating`, `tried`, `barrier`, `topic_answer`, `wakings`, `reasons[]`, `other_topics_enc`, `unusual_report`, `created_at`, `updated_at`, `client_id` | Unique `(pid, local_date)`. Fields from brief 6.1. |
@@ -185,7 +185,7 @@ Not stored at all: "Notes for her doctor" are generated on request from check-in
 
 ### 4.4 Days and time zones
 
-- `day_number` is computed by the server from `snapshot.completed_local_date` (day 1) and the check-in's `local_date` in her time zone at the time of the check-in.
+- `day_number` is computed by the server from `snapshot.day1_local_date` (day 1) and the check-in's `local_date` in her time zone at the time of the check-in.
 - Rule needed: a time-zone change must never count a day twice or skip one (brief 9.5). The brief does not define the exact algorithm for crossing the date line or a jump of more than a day. [QUESTION Q6]
 - The test environment overrides "now" through the clock service (section 9); the engine never reads the system clock.
 
@@ -367,6 +367,8 @@ Ivana answered Q1–Q11 on 17 Dec 2026. Where she wrote "temporary" or "proposal
 | Q11 | S1–S4, see README questions 1–4. | **Built.** `framing`, `herWords`, `roles` in `content/snapshot-rules.json`; `afterSafetyYes` in `content/safety-snapshot.json`. |
 
 Copy corrections to Screen Copy v5.1 from the same message: `docs/copy-corrections.md`.
+
+Ivana's answers of 28 Dec 2026 (day 1, the doctor warning on the result, 6a, the "Very low" streak) are in the README questions 3, 9, 23, 24 and 32. Screen Copy v5.1 has arrived, so the note under Q10 about missing crisis numbers and 6a wording no longer applies.
 
 Items the brief already marks [OPEN] / [PROVISIONAL] and this plan only leaves room for: data region; prices in PHP/MYR; founders' offer; go/no-go criteria; refund and cancel wording; deletion period; all safety thresholds, texts and crisis numbers; the "≥ 2 points" review threshold; account screen name.
 

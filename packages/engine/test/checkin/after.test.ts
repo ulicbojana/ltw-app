@@ -21,29 +21,56 @@ describe('Very low 3 days in a row (brief 8.3, 12.3)', () => {
     ).toEqual([]);
   });
 
-  it('counts check-ins by default; calendar days is a setting', () => {
-    const history = [rec('2027-02-06', low), rec('2027-02-08', low), rec('2027-02-10', low)];
-    expect(run({ history }).safety.askSafetyQuestion).toBe(true);
-    const cal = parseCheckinSafetyRules({ ...safetyJson, veryLowStreak: { ...safetyJson.veryLowStreak, streakCounts: 'calendar_days' } }, rules, matrix);
-    expect(evaluateAfterCheckin(after({ history }), rules, cal, matrix).safety.askSafetyQuestion).toBe(false);
+  it('counts check-ins, not calendar days, all within the last 7 days (Ivana, 28 Dec 2026)', () => {
+    // A skipped day does not break the streak.
+    expect(run({ history: [rec('2027-02-06', low), rec('2027-02-08', low), rec('2027-02-10', low)] }).safety.askSafetyQuestion).toBe(true);
+    // 4 Feb is the 7th day back from 10 Feb; 3 Feb is outside.
+    expect(run({ history: [rec('2027-02-04', low), rec('2027-02-08', low), rec('2027-02-10', low)] }).safety.askSafetyQuestion).toBe(true);
+    expect(run({ history: [rec('2027-02-03', low), rec('2027-02-08', low), rec('2027-02-10', low)] }).safety.firing).toEqual([]);
   });
 
   it('fires only when today is part of the streak', () => {
     expect(run({ history: [rec('2027-02-07', low), rec('2027-02-08', low), rec('2027-02-09', low)] }).safety.firing).toEqual([]);
   });
 
-  it('the warning repeats at most once a week; 6a is still asked', () => {
+  it('the warning repeats at most once a week', () => {
     const history = [rec('2027-02-08', low), rec('2027-02-09', low), rec('2027-02-10', low)];
     const r = run({ history, warnings: [{ warning: 'very_low_streak', lastShownAt: new Date('2027-02-06T12:00:00Z'), closed: true }] });
     expect(r.safety.show).toEqual([]);
-    expect(r.safety.askSafetyQuestion).toBe(true);
     const weekLater = run({ history, warnings: [{ warning: 'very_low_streak', lastShownAt: new Date('2027-02-03T12:00:00Z'), closed: true }] });
     expect(weekLater.safety.show).toEqual(['very_low_streak']);
   });
 
-  it('6a is not asked twice on the same day', () => {
-    const history = [rec('2027-02-08', low), rec('2027-02-09', low), rec('2027-02-10', low)];
-    expect(run({ history, safetyQuestionAnsweredToday: true }).safety.askSafetyQuestion).toBe(false);
+  describe('6a once per streak (Ivana, 28 Dec 2026)', () => {
+    const days = (from: number, to: number, dayRating: 0 | 1 = 0) =>
+      Array.from({ length: to - from + 1 }, (_, i) => rec(`2027-02-${String(from + i).padStart(2, '0')}`, { dayRating }));
+    const ask = (history: ReturnType<typeof days>, lastSafetyQuestionOn: string | null) => run({ history, lastSafetyQuestionOn }).safety.askSafetyQuestion;
+
+    it('not again on the same day or the next days of the same streak', () => {
+      expect(ask(days(8, 10), '2027-02-10')).toBe(false);
+      expect(ask(days(7, 10), '2027-02-09')).toBe(false);
+      expect(ask(days(4, 10), '2027-02-04')).toBe(false);
+    });
+
+    it('again after 7 days when the streak goes on', () => {
+      expect(ask(days(4, 10), '2027-02-03')).toBe(true);
+    });
+
+    it('a better answer starts a new streak, which can ask again within 7 days', () => {
+      const history = [...days(4, 6), ...days(7, 7, 1), ...days(8, 10)];
+      expect(ask(history, '2027-02-06')).toBe(true);
+      expect(ask(history, '2027-02-10')).toBe(false);
+    });
+
+    it('a question she never answered is asked again at the next check-in of the streak', () => {
+      expect(ask(days(7, 10), null)).toBe(true);
+    });
+
+    it('reads the numbers from data', () => {
+      const edited = parseCheckinSafetyRules({ ...safetyJson, veryLowStreak: { ...safetyJson.veryLowStreak, safetyQuestionRepeatDays: 3 } }, rules, matrix);
+      expect(evaluateAfterCheckin(after({ history: days(5, 10), lastSafetyQuestionOn: '2027-02-07' }), rules, edited, matrix).safety.askSafetyQuestion).toBe(true);
+      expect(() => parseCheckinSafetyRules({ ...safetyJson, veryLowStreak: { ...safetyJson.veryLowStreak, withinDays: 2 } }, rules, matrix)).toThrow(/withinDays/);
+    });
   });
 });
 

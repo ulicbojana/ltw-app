@@ -18,6 +18,8 @@ export const ROLE_NONE_ID: string = snapshotRules.roles.noneId;
 export const TRIED_WITHOUT_OUTCOME: readonly string[] = snapshotOptions.tried.withoutOutcome;
 /** Screen 9b: "None of these" and "Prefer not to say" are exclusive (brief 4.5). */
 export const MEDICINES_EXCLUSIVE: readonly string[] = snapshotOptions.treatments.exclusive;
+/** Screen 2: where the − / + buttons start when the age field is empty. */
+export const AGE_START: number = entryRules.age.rangeMin;
 export const SAFETY_CHECK_ITEMS: readonly string[] = entryRules.safetyCheckItems.map((i) => i.id);
 
 /** Screen 4 order: her topic first, then the rest in the rules' order (brief 4.1). */

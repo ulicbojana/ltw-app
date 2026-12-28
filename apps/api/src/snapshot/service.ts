@@ -81,9 +81,13 @@ export async function saveSnapshot(deps: SnapshotSaveDeps, pid: string, s: Snaps
   }
   const step = s.withoutStep ? null : (record.step ?? pickFirstStep(s.input, stepAnswers, deps.content));
 
-  // Day 1 is the day she completed the Snapshot (CLAUDE.md rule 1), not the day she opened the link.
-  const user = await deps.auth.db.selectFrom('app_user').select('time_zone').where('pid', '=', pid).executeTakeFirstOrThrow();
-  const day1 = localDateIn(user.time_zone, record.completedAt);
+  // Day 1 is the day she saved her account on screen 16 (CLAUDE.md rule 1; Ivana, 28 Dec 2026): the day
+  // the account was created, also when this upload arrives later because she was offline. An account
+  // that existed before this Snapshot starts on the day the Snapshot is saved in it.
+  const user = await deps.auth.db.selectFrom('app_user').select(['time_zone', 'created_at']).where('pid', '=', pid).executeTakeFirstOrThrow();
+  const now = deps.auth.now ? deps.auth.now() : new Date();
+  const day1 = localDateIn(user.time_zone, usedForThisAccount ? new Date(user.created_at) : now);
+  const completedOn = localDateIn(user.time_zone, record.completedAt);
   const { result } = record;
 
   const payload: SnapshotPayload = {
@@ -118,7 +122,8 @@ export async function saveSnapshot(deps: SnapshotSaveDeps, pid: string, s: Snaps
         .values({
           id: randomUUID(),
           pid,
-          completed_local_date: day1,
+          completed_local_date: completedOn,
+          day1_local_date: day1,
           time_zone: user.time_zone,
           chosen_topic: s.input.chosenTopic,
           rules_version: result.rulesVersion,
@@ -145,6 +150,22 @@ export async function saveSnapshot(deps: SnapshotSaveDeps, pid: string, s: Snaps
           }),
         })
         .execute();
+      // 6a was asked in this Snapshot (brief 8.5). Only that it was asked: her answer is not stored
+      // anywhere, and a crisis screen opened before the account existed is not linked to her.
+      if (result.safety.showSafetyQuestion) {
+        await tx
+          .insertInto('safety_event')
+          .values({
+            id: randomUUID(),
+            pid,
+            type: 'safety_question_asked',
+            screen: '6a',
+            local_date: completedOn,
+            at: record.completedAt,
+            safety_content_version: result.safety.safetyRulesVersion,
+          })
+          .execute();
+      }
       if (rejected.length > 0) {
         await tx
           .insertInto('card_rejection')

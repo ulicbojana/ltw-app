@@ -68,7 +68,7 @@ function answers(over: Record<string, string> = {}) {
 }
 const INPUT = { chosenTopic: 'mood', answers: answers({ m1: 'often', m2: 'almostAlways', s2: 'often' }), roles: ['work', 'carer'] };
 const EXTRAS = {
-  periods: 'irregular',
+  periods: 'changing',
   treatments: ['hrt'],
   tried: { writing: 'no_change', supplements: null },
   fitsLife: { minutes: 15, energy: 'low', quietPlace: false },
@@ -146,19 +146,63 @@ describe('POST /v1/snapshot (screen 16, plan Q2)', () => {
       outcome: { pattern: expected.pattern, links: expected.links },
     });
     // The identity database learns nothing about her answers, and the log neither.
-    expect(logLines.join('')).not.toMatch(/almostAlways|irregular|hrt|no_change/);
+    expect(logLines.join('')).not.toMatch(/almostAlways|changing|hrt|no_change/);
   });
 
-  it('day 1 is the day she completed the Snapshot, not the day she opened the link', async () => {
-    const midnight = new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now)}T00:00:00+08:00`);
-    now = new Date(midnight.getTime() + 24 * 3_600_000 - 5 * 60_000); // 23:55 in Manila
-    const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now);
+  /** 23:55 in Manila on some day near now, and that date. */
+  const lateEvening = () => {
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now);
+    return { date, at: new Date(`${date}T23:55:00+08:00`) };
+  };
+  const nextDate = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const dates = () => vault.selectFrom('snapshot').select(['completed_local_date', 'day1_local_date']).executeTakeFirstOrThrow();
+
+  it('day 1 is the day she saved her account, not the day she completed the Snapshot (Ivana, 28 Dec 2026)', async () => {
+    const { date, at } = lateEvening();
+    now = at;
     const ticket = await ticketFor();
     const record = await recordFor();
-    now = new Date(now.getTime() + 10 * 60_000); // 00:05 the next day
+    now = new Date(at.getTime() + 10 * 60_000); // 00:05 the next day
     const { token } = await signIn('maria@example.com', ticket);
     await post('/v1/snapshot', { consentTicket: ticket, record, ...INPUT, ...EXTRAS }, token);
-    expect((await vault.selectFrom('snapshot').select('completed_local_date').executeTakeFirstOrThrow()).completed_local_date).toBe(day);
+    expect(await dates()).toEqual({ completed_local_date: date, day1_local_date: nextDate(date) });
+    expect(await vault.selectFrom('decision_log').select(['kind', 'local_date', 'day_number']).orderBy('kind').execute()).toEqual([
+      { kind: 'first_step', local_date: nextDate(date), day_number: 1 },
+      { kind: 'snapshot', local_date: nextDate(date), day_number: 1 },
+    ]);
+  });
+
+  it('day 1 stays the day of the account when the upload arrives after midnight', async () => {
+    const { date, at } = lateEvening();
+    now = at;
+    const ticket = await ticketFor();
+    const record = await recordFor();
+    const { token } = await signIn('maria@example.com', ticket);
+    now = new Date(at.getTime() + 10 * 60_000);
+    expect((await post('/v1/snapshot', { consentTicket: ticket, record, ...INPUT, ...EXTRAS }, token)).statusCode).toBe(200);
+    expect((await dates()).day1_local_date).toBe(date);
+  });
+
+  it('an account that already existed starts day 1 when the Snapshot is saved in it', async () => {
+    const { date, at } = lateEvening();
+    now = at;
+    await signIn('maria@example.com', await ticketFor());
+    now = new Date(at.getTime() + 10 * 60_000);
+    const second = await ticketFor();
+    const { token } = await signIn('maria@example.com', second);
+    await post('/v1/snapshot', { consentTicket: second, record: await recordFor(), ...INPUT, ...EXTRAS }, token);
+    expect((await dates()).day1_local_date).toBe(nextDate(date));
+  });
+
+  it('6a asked in the Snapshot leaves one safety event and no answer', async () => {
+    const input = { ...INPUT, answers: answers({ m3: 'almostAlways', m4: 'almostAlways' }) };
+    const ticket = await ticketFor();
+    const { token } = await signIn('maria@example.com', ticket);
+    const body = { consentTicket: ticket, record: await recordFor(input), ...input, ...EXTRAS };
+    // The request has no place for the answer: one that carries it is refused.
+    expect((await post('/v1/snapshot', { ...body, safetyAnswer: 'no' }, token)).statusCode).toBe(400);
+    expect((await post('/v1/snapshot', body, token)).statusCode).toBe(200);
+    expect(await vault.selectFrom('safety_event').select(['type', 'screen']).execute()).toEqual([{ type: 'safety_question_asked', screen: '6a' }]);
   });
 
   it('stores what she saw, even if the rules changed before she saved', async () => {

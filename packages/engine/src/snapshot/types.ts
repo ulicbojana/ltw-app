@@ -68,7 +68,8 @@ export interface SnapshotSafetyRules {
   status: string;
   rules: {
     showSafetyQuestion: Condition;
-    stopPersonalisation: Condition;
+    /** Warning on the result that it's worth talking to a doctor. The result and first step go on as usual (Ivana, 28 Dec 2026). */
+    doctorWarning: Condition;
   };
   /** [PROVISIONAL] What follows "Close" on the crisis screen after 6a "Yes". */
   afterSafetyYes: { onClose: AfterSafetyYesClose };
@@ -105,8 +106,8 @@ export interface SnapshotSafety {
   safetyRulesVersion: string;
   /** Show screen 6a straight after Mood. */
   showSafetyQuestion: boolean;
-  /** No step in this session. */
-  personalisationStopped: boolean;
+  /** Show the doctor warning on the result (screen 12). It does not stop the pattern or the step. */
+  doctorWarning: boolean;
 }
 
 export interface SnapshotResult {
@@ -120,6 +121,11 @@ export interface SnapshotResult {
   areaWords: Record<TopicId, string>;
   /** At most `herWords.max` statements: Almost always first, then Often; ties by her topic, tieOrder, statement order. */
   herWords: StatementId[];
+  /**
+   * Screen 12, "Most often, [her statement]" under each area: the first statement of that topic in
+   * the "her words" order (same answers count), or null when she has none there.
+   */
+  mostOften: Record<TopicId, StatementId | null>;
   /** Statements marked unanswered ("Prefer not to say"). */
   unanswered: StatementId[];
   /** Pattern id (resource key). */

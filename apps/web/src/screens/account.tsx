@@ -34,6 +34,7 @@ function EmailField(props: { value: string; onInput: (v: string) => void }) {
 export function Save({ draft, update, onOverlay }: ScreenProps & { onOverlay: (id: OverlayId) => void }) {
   return (
     <>
+      <p>{t('save.body')}</p>
       <EmailField value={draft.saveEmail ?? ''} onInput={(v) => update({ saveEmail: v })} />
       <ChoiceGroup
         legend={t('save.reminderLegend')}

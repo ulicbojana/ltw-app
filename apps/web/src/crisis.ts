@@ -6,8 +6,10 @@
 import crisis from '../../../content/crisis-numbers.json';
 
 export interface Helpline {
-  labelKey: string;
-  number: string;
+  /** Name: `crisis.helplines.<id>` in resources. */
+  id: string;
+  /** `show` as written in Screen Copy, `tel` for the call link, `network` when it works on one network only. */
+  numbers: { show: string; tel: string; network?: string }[];
 }
 
 export interface CountryNumbers {

@@ -197,9 +197,11 @@ export interface CheckinAnswers {
 /** The one rule the phone runs itself, offline (plan Q3): "Very low" N days in a row → 6a. */
 export interface OfflineSafety {
   safetyRulesVersion: string;
-  veryLowStreak: { warning: string; dayRatingAtMost: number; length: number; streakCounts: 'checkins' | 'calendar_days'; askSafetyQuestion: boolean };
+  veryLowStreak: { warning: string; dayRatingAtMost: number; length: number; withinDays: number; askSafetyQuestion: boolean; safetyQuestionRepeatDays: number };
   /** Her last check-ins: date and day rating (index into the form's dayRating list). */
   recent: { localDate: string; dayRating: number }[];
+  /** The check-in date where she last answered 6a (not what she answered). */
+  lastSafetyQuestionOn: string | null;
 }
 
 export interface CheckinToday {
@@ -252,7 +254,8 @@ export interface Api {
   pushUnsubscribe(accessToken: string, body: { endpoint: string }): Promise<void>;
   checkinToday(accessToken: string, timeZone: string): Promise<CheckinToday>;
   saveCheckin(accessToken: string, localDate: string, body: CheckinSaveBody): Promise<CheckinSaved>;
-  safetyQuestion(accessToken: string, localDate: string, answer: 'yes' | 'no' | 'prefer_not_to_say'): Promise<{ crisis: boolean }>;
+  /** She answered 6a in the check-in. The answer itself is never sent (Ivana, 28 Dec 2026). */
+  safetyQuestion(accessToken: string, localDate: string, event: { crisisShown: boolean }): Promise<void>;
   warnings(accessToken: string): Promise<{ warnings: string[] }>;
   closeWarning(accessToken: string, warning: string): Promise<void>;
   unusual(accessToken: string, body: { report: UnusualReport; timeZone: string; fromCheckin: boolean }): Promise<void>;
@@ -278,8 +281,8 @@ export function httpApi(fetchImpl?: typeof fetch): Api {
     checkinToday: (accessToken, timeZone) =>
       request('GET', `/v1/checkin/today?timeZone=${encodeURIComponent(timeZone)}`, undefined, fetchImpl, { bearer: accessToken }),
     saveCheckin: (accessToken, localDate, body) => request('PUT', `/v1/checkin/${localDate}`, body, fetchImpl, { bearer: accessToken }),
-    safetyQuestion: (accessToken, localDate, answer) =>
-      post(`/v1/checkin/${localDate}/safety-question`, { answer }, fetchImpl, { bearer: accessToken }),
+    safetyQuestion: (accessToken, localDate, event) =>
+      post(`/v1/checkin/${localDate}/safety-question`, event, fetchImpl, { bearer: accessToken }),
     warnings: (accessToken) => request('GET', '/v1/warnings', undefined, fetchImpl, { bearer: accessToken }),
     closeWarning: (accessToken, warning) => post(`/v1/warnings/${encodeURIComponent(warning)}/close`, undefined, fetchImpl, { bearer: accessToken }),
     unusual: (accessToken, body) => post('/v1/unusual', body, fetchImpl, { bearer: accessToken }),

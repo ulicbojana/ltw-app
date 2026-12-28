@@ -65,7 +65,10 @@ export function scoreSnapshot(
     areaWords[topic] = band.key;
   }
 
-  const herWords = pickHerWords(input, rules);
+  const rankedWords = rankHerWords(input, rules);
+  const mostOften = Object.fromEntries(
+    rules.topics.map((t) => [t, rankedWords.find((id) => rules.statements[t].includes(id)) ?? null]),
+  ) as Record<TopicId, StatementId | null>;
 
   const unanswered = allStatements.filter((id) => points.get(id) === null);
 
@@ -82,12 +85,13 @@ export function scoreSnapshot(
     safety: {
       safetyRulesVersion: safetyRules.version,
       showSafetyQuestion: evaluate(safetyRules.rules.showSafetyQuestion, ctx),
-      personalisationStopped: evaluate(safetyRules.rules.stopPersonalisation, ctx),
+      doctorWarning: evaluate(safetyRules.rules.doctorWarning, ctx),
     },
     topicOrder,
     topicScores,
     areaWords,
-    herWords,
+    herWords: rankedWords.slice(0, rules.herWords.max),
+    mostOften,
     unanswered,
     pattern: pattern.id,
     links,
@@ -100,8 +104,8 @@ export function scoreSnapshot(
  * (Almost always, then Often); on a tie her chosen topic first, then `tieOrder`, then the
  * statement's place in its topic (s1, s2...).
  */
-function pickHerWords(input: SnapshotInput, rules: SnapshotRules): StatementId[] {
-  const { answers, max, tieOrder } = rules.herWords;
+function rankHerWords(input: SnapshotInput, rules: SnapshotRules): StatementId[] {
+  const { answers, tieOrder } = rules.herWords;
   const topicRank = [input.chosenTopic, ...tieOrder.filter((t) => t !== input.chosenTopic)];
   const candidates = topicRank.flatMap((topic, ti) =>
     rules.statements[topic].flatMap((id, si) => {
@@ -111,7 +115,7 @@ function pickHerWords(input: SnapshotInput, rules: SnapshotRules): StatementId[]
     }),
   );
   candidates.sort((a, b) => a.rank - b.rank || a.ti - b.ti || a.si - b.si);
-  return candidates.slice(0, max).map((c) => c.id);
+  return candidates.map((c) => c.id);
 }
 
 /**

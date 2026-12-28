@@ -54,7 +54,7 @@ export const after = (over: Partial<AfterCheckinInput> = {}): AfterCheckinInput 
   topic: 'sleep',
   history: [],
   warnings: [],
-  safetyQuestionAnsweredToday: false,
+  lastSafetyQuestionOn: null,
   plan: 'free',
   offersInWindow: 0,
   offerAlreadyShownToday: false,

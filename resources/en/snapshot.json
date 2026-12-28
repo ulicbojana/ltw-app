@@ -1,12 +1,12 @@
 {
-  "_source": "PLACEHOLDER from LTW Developer Brief v1 sections 4.2-4.4. Must be replaced word for word from Screen Copy v5.1 + Corrections v7 (or v5.2). Do not edit wording here.",
+  "_source": "Screen Copy v5.1 (screens 5-8, 12, 13) with Ivana's corrections of 17 Dec 2026, word for word. Do not edit wording here. links: Screen Copy gives one line as an example; the others are from brief 4.4.",
   "_confirmed": "Ivana, 17 Dec 2026 (docs/copy-corrections.md items 9 and 10): pattern names are final, including 'Running on empty'; m1 and f4 end with '...more than I used to'.",
-  "leadIn": "In the last two weeks, how often...",
+  "leadIn": "In the last two weeks, how often…",
   "topics": {
-    "sleep": "Sleep",
-    "mood": "Mood",
-    "focus": "Focus",
-    "body": "Body"
+    "sleep": "Sleep & energy",
+    "mood": "Mood & anxiety",
+    "focus": "Focus & memory",
+    "body": "Body & cycle"
   },
   "answers": {
     "never": "Never",

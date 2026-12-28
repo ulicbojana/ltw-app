@@ -121,8 +121,11 @@ export function parseCheckinSafetyRules(raw: unknown, rules: CheckinRules, matri
   if (!isObject(raw)) fail('check-in safety rules must be an object');
   const v = raw.veryLowStreak;
   if (!isObject(v)) fail('veryLowStreak must be an object');
-  if (v.streakCounts !== 'checkins' && v.streakCounts !== 'calendar_days') fail('veryLowStreak.streakCounts must be "checkins" or "calendar_days"');
-  if (typeof v.askSafetyQuestion !== 'boolean' || typeof v.safetyQuestionEveryTime !== 'boolean') fail('veryLowStreak flags must be boolean');
+  if (typeof v.askSafetyQuestion !== 'boolean') fail('veryLowStreak.askSafetyQuestion must be boolean');
+  const length = int(v.length, 'veryLowStreak.length', 1);
+  const withinDays = int(v.withinDays, 'veryLowStreak.withinDays', 1);
+  // One check-in per day, so a shorter window could never hold the streak and 6a would never be asked.
+  if (withinDays < length) fail('veryLowStreak.withinDays must be at least veryLowStreak.length');
   const dayRatingAtMost = int(v.dayRatingAtMost, 'veryLowStreak.dayRatingAtMost');
   if (dayRatingAtMost >= rules.dayRating.length) fail('veryLowStreak.dayRatingAtMost is out of range');
 
@@ -155,10 +158,10 @@ export function parseCheckinSafetyRules(raw: unknown, rules: CheckinRules, matri
     veryLowStreak: {
       warning: warningIds[0]!,
       dayRatingAtMost,
-      length: int(v.length, 'veryLowStreak.length', 1),
-      streakCounts: v.streakCounts,
+      length,
+      withinDays,
       askSafetyQuestion: v.askSafetyQuestion,
-      safetyQuestionEveryTime: v.safetyQuestionEveryTime,
+      safetyQuestionRepeatDays: int(v.safetyQuestionRepeatDays, 'veryLowStreak.safetyQuestionRepeatDays', 1),
     },
     reasonWarnings,
     warningRepeatDays: int(raw.warningRepeatDays, 'warningRepeatDays', 1),

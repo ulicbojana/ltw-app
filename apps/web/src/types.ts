@@ -33,7 +33,7 @@ export interface SnapshotDraft {
   /** Screen 2 was shown again because the ticket expired: go straight back to screen 16 after it. */
   resumeSave?: boolean | undefined;
   safetyItems: string[];
-  /** She ticked "None of these apply to me" on screen 3. */
+  /** She tapped "None of these apply to me" on screen 3. */
   safetyNone: boolean;
   chosenTopic?: TopicId | undefined;
   answers: Partial<Record<string, Answer>>;
@@ -101,11 +101,13 @@ export interface StepView {
 /** Ids from POST /v1/snapshot/score. Topic scores are never sent (words only). */
 export interface ScoreResponse {
   stored: false;
-  safety: { safetyRulesVersion: string; showSafetyQuestion: boolean; personalisationStopped: boolean };
+  safety: { safetyRulesVersion: string; showSafetyQuestion: boolean; doctorWarning: boolean };
   rulesVersion: string;
   topicOrder: TopicId[];
   areaWords: Record<TopicId, string>;
   herWords: string[];
+  /** Screen 12, "Most often, [her statement]" per area; null when she has none there. */
+  mostOften: Record<TopicId, string | null>;
   unanswered: string[];
   pattern: string;
   links: string[];

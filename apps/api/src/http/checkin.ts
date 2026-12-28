@@ -3,11 +3,11 @@ import { z } from 'zod';
 import { isLocalDate, TOPIC_IDS, UNUSUAL_REPORTS } from '@ltw/engine';
 import type { AuthDeps } from '../auth/service.js';
 import {
-  answerSafetyQuestion,
   CheckinError,
   closeWarning,
   getTodayCheckin,
   openWarnings,
+  recordSafetyQuestion,
   reportUnusual,
   saveCheckin,
   type CheckinDeps,
@@ -45,7 +45,8 @@ export const checkinSaveRequest = z.strictObject({
   answers: checkinAnswersSchema,
 });
 
-export const safetyQuestionRequest = z.strictObject({ answer: z.enum(['yes', 'no', 'prefer_not_to_say']) });
+/** What is recorded about 6a: that she answered, and whether the crisis screen opened. Never the answer. */
+export const safetyQuestionRequest = z.strictObject({ crisisShown: z.boolean() });
 
 export const unusualRequest = z.strictObject({
   report: z.enum(UNUSUAL_REPORTS as [string, ...string[]]),
@@ -106,7 +107,7 @@ export function registerCheckinRoutes(app: FastifyInstance, auth: AuthDeps, deps
     return call(() => saveCheckin(deps, who.pid, p.data.localDate, { clientId, timeZone: tz, answers: answers as never }));
   });
 
-  /** POST /v1/checkin/:localDate/safety-question — her answer to 6a asked again (brief 8.3). */
+  /** POST /v1/checkin/:localDate/safety-question — she answered 6a in the check-in (brief 8.3); the answer itself is not sent. */
   app.post('/v1/checkin/:localDate/safety-question', async (request, reply) => {
     const who = await session(request);
     const p = localDateParam.safeParse(request.params);
@@ -114,7 +115,8 @@ export function registerCheckinRoutes(app: FastifyInstance, auth: AuthDeps, deps
     const b = safetyQuestionRequest.safeParse(request.body);
     if (!b.success) invalid(b.error);
     reply.header('cache-control', 'no-store');
-    return call(() => answerSafetyQuestion(deps, who.pid, p.data.localDate, b.data.answer));
+    await call(() => recordSafetyQuestion(deps, who.pid, p.data.localDate, b.data.crisisShown));
+    return reply.status(204).send();
   });
 
   /** GET /v1/warnings — warnings still open in the account. */

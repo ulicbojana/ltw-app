@@ -21,12 +21,24 @@ describe('8.2 Snapshot safety flags [PROVISIONAL thresholds]', () => {
   it('does not ask 6a for m3 Sometimes or m4 Often', () => {
     const r = score(input({ m3: 'sometimes', m4: 'often' }));
     expect(r.safety.showSafetyQuestion).toBe(false);
-    expect(r.safety.personalisationStopped).toBe(false);
+    expect(r.safety.doctorWarning).toBe(false);
   });
 
-  it('stops personalisation only when m3 and m4 are both Almost always', () => {
-    expect(score(input({ m3: 'almostAlways', m4: 'almostAlways' })).safety.personalisationStopped).toBe(true);
-    expect(score(input({ m3: 'almostAlways', m4: 'often' })).safety.personalisationStopped).toBe(false);
+  it('warns on the result only when m3 and m4 are both Almost always', () => {
+    expect(score(input({ m3: 'almostAlways', m4: 'almostAlways' })).safety.doctorWarning).toBe(true);
+    expect(score(input({ m3: 'almostAlways', m4: 'often' })).safety.doctorWarning).toBe(false);
+  });
+
+  it('the warning changes nothing else in the result (Ivana, 28 Dec 2026)', () => {
+    const r = score(input({ m3: 'almostAlways', m4: 'almostAlways' }));
+    expect(r.pattern).toBeTruthy();
+    expect(r.herWords).toEqual(expect.arrayContaining(['m3', 'm4']));
+    expect(r.framedTopic.status).toBe('resolved');
+  });
+
+  it('most often per area: the first of her words there, null when she has none', () => {
+    const r = score(input({ m2: 'often', m3: 'almostAlways', s4: 'sometimes' }));
+    expect(r.mostOften).toEqual({ sleep: null, mood: 'm3', focus: null, body: null });
   });
 
   it('reads thresholds from data: a changed threshold changes the result without code changes', () => {

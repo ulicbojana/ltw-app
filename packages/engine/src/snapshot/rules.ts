@@ -225,7 +225,7 @@ export function parseSnapshotSafetyRules(raw: unknown, snapshotRules: SnapshotRu
     status: requireString(raw.status, 'safety.status'),
     rules: {
       showSafetyQuestion: validateCondition(raw.rules.showSafetyQuestion, statementIds, 'safety.rules.showSafetyQuestion'),
-      stopPersonalisation: validateCondition(raw.rules.stopPersonalisation, statementIds, 'safety.rules.stopPersonalisation'),
+      doctorWarning: validateCondition(raw.rules.doctorWarning, statementIds, 'safety.rules.doctorWarning'),
     },
     afterSafetyYes: { onClose: after.onClose as SnapshotSafetyRules['afterSafetyYes']['onClose'] },
   };

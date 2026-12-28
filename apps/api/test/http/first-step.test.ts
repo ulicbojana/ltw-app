@@ -76,7 +76,7 @@ async function signUp(): Promise<{ token: string; consentTicket: string }> {
   return { token: res.json().accessToken, consentTicket };
 }
 const save = (who: { token: string; consentTicket: string }, record: string, step: typeof STEP = STEP, over: object = {}) =>
-  post('/v1/snapshot', { consentTicket: who.consentTicket, record, ...INPUT, periods: 'irregular', ...step, ...over }, who.token);
+  post('/v1/snapshot', { consentTicket: who.consentTicket, record, ...INPUT, periods: 'changing', ...step, ...over }, who.token);
 
 describe('first step with the result', () => {
   it('comes back with the card text, the version, the reason and the treatment note; nothing is stored', async () => {
@@ -165,7 +165,7 @@ describe('first step in the account', () => {
     const { record } = (await score(step)).json();
     const who = await signUp();
     await save(who, record, step);
-    await vPg.exec("update step set start_local_date = start_local_date - 1; update snapshot set completed_local_date = completed_local_date - 1");
+    await vPg.exec("update step set start_local_date = start_local_date - 1; update snapshot set day1_local_date = day1_local_date - 1");
     const res = await app.inject({ url: `/v1/checkin/today?timeZone=${TZ}`, headers: { authorization: `Bearer ${who.token}` } });
     expect(res.json().form.cardQuestion).toEqual({
       timing: 'next',

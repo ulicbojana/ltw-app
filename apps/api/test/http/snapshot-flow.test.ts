@@ -45,7 +45,7 @@ describe('POST /v1/snapshot/entry (brief 8.1)', () => {
   });
 
   it('returns the exit for a ticked safety-check item', async () => {
-    const res = await post(await server(), '/v1/snapshot/entry', { safetyItems: ['new_lump'] });
+    const res = await post(await server(), '/v1/snapshot/entry', { safetyItems: ['weight_loss_or_lump'] });
     expect(res.json().exit).toBe('see_doctor_first');
   });
 
@@ -89,7 +89,7 @@ describe('POST /v1/snapshot/checks (brief 8.2, 4.5)', () => {
     const sink = logSink();
     const a = await server({ logger: sink.logger });
     await post(a, '/v1/snapshot/checks', { chosenTopic: 'mood', answers: { m3: 'almostAlways', m4: 'almostAlways' } });
-    await post(a, '/v1/snapshot/entry', { age: 47, safetyItems: ['cancer'] });
+    await post(a, '/v1/snapshot/entry', { age: 47, safetyItems: ['cancer_now'] });
     const log = sink.lines.join('\n');
     expect(log).not.toContain('almostAlways');
     expect(log).not.toContain('cancer');

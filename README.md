@@ -27,8 +27,8 @@ It returns ids only (pattern, links, area words); the text comes from resource f
 | What | Where | Notes |
 |---|---|---|
 | Statements, points, area-word bands, pattern rules, link rules, max links | `content/snapshot-rules.json` | Data, versioned (`version`). Validated on load by `parseSnapshotRules`. |
-| Snapshot safety thresholds (6a, stop personalisation) | `content/safety-snapshot.json` | **[PROVISIONAL]** until the safety reviewer confirms. Changes need safety reviewer + Ivana. |
-| User-facing text | `resources/en/snapshot.json` | **Placeholder** taken from the brief; must be replaced word for word from Screen Copy v5.1 + Corrections v7 (or v5.2). |
+| Snapshot safety thresholds (6a, doctor warning) | `content/safety-snapshot.json` | **[PROVISIONAL]** until the safety reviewer confirms. Changes need safety reviewer + Ivana. |
+| User-facing text | `resources/en/snapshot.json` | Word for word from Screen Copy v5.1 with Ivana's corrections (`docs/copy-corrections.md`). |
 
 The result carries `rulesVersion` and `safety.safetyRulesVersion`, so a stored snapshot records which rules produced it (brief 10.3).
 
@@ -38,8 +38,8 @@ Safety comes first: callers must act on `result.safety` before showing pattern, 
 
 1. **Screen 13 tie without her topic.** The topic with more "Almost always" answers is framed; if still equal, the fixed order Sleep, Mood, Focus, Body. `framing` in `content/snapshot-rules.json`. `framedTopic.by` says which rule decided.
 2. **Order of "her words".** At most three. Almost always first, then Often. On a tie her chosen topic first, then Sleep, Mood, Focus, Body, then statement order (s1, s2...). `herWords` in the rules.
-3. **After "Yes" on 6a and "Close"** (temporary). The Snapshot ends on a calm screen with a Support link: no pattern, links, areas, step or offer. When she comes back she continues where she stopped, and 6a is asked again if its condition still holds. Built as the [PROVISIONAL] setting `afterSafetyYes.onClose` in `content/safety-snapshot.json` (`calm_end`, or `result_without_step` if the safety reviewer decides so); the server sends it with the 6a decision. **Still open:** m3 and m4 both Almost always when she answers 6a "No" or "Prefer not to say" (brief 8.2: warning on the result, "no step"); pattern and links are still returned there.
-4. **9a role ids:** `work`, `children`, `carer` (parent or relative), `home`, `none`. "none" excludes the others; the engine refuses unknown or combined ids. Stored with the Snapshot so they can feed the step engine later (not in v1). Labels are still placeholders until Screen Copy.
+3. **After "Yes" on 6a and "Close"** (temporary). The Snapshot ends on a calm screen with a Support link: no pattern, links, areas, step or offer. When she comes back she continues where she stopped, and 6a is asked again if its condition still holds. Built as the [PROVISIONAL] setting `afterSafetyYes.onClose` in `content/safety-snapshot.json` (`calm_end`, or `result_without_step` if the safety reviewer decides so); the server sends it with the 6a decision. **m3 and m4 both Almost always, 6a "No"** (Ivana, 28 Dec 2026): the Snapshot goes on to the result and the first step as usual, and the result also shows the warning from screen 12 (`safety.doctorWarning`). The same after "Prefer not to say", which also shows the Support link (brief 8.2).
+4. **9a role ids:** `work`, `children`, `carer` (parent or relative), `home`, `none`. "none" excludes the others; the engine refuses unknown or combined ids. Stored with the Snapshot so they can feed the step engine later (not in v1). Labels from Screen Copy v5.1.
 
 ## API (plan section 6.1)
 
@@ -53,7 +53,8 @@ Body: `{ chosenTopic, answers: { s1: "never" | "sometimes" | "often" | "almostAl
 - Request bodies are never logged; request log lines carry method, route, status and time only (no IP). Error responses never echo submitted values.
 - Topic scores are not returned (area words only).
 - Rate limited per IP; `Cache-Control: no-store`.
-- When `safety.personalisationStopped` is true, pattern and links are still returned as the engine computes them (the part of question 3 that is still open).
+- `safety.doctorWarning` only adds a warning on the result; pattern, links and step are not affected (question 3).
+- `mostOften`: per area, the first of her words there, for "Most often, [her statement]" on screen 12.
 
 ### `POST /v1/snapshot/entry` and `POST /v1/snapshot/checks` — compute only, nothing stored
 
@@ -86,12 +87,12 @@ Code: `apps/api/src/auth/` and `apps/api/src/http/auth.ts`. Registered only when
 Code: `apps/api/src/snapshot/`. Needs both databases. The phone calls it right after the account is created, with a session, and sends the answers (screens 5-11) together with the sealed decision record.
 
 - **Stored in the vault, in one transaction:** the `snapshot` row (all answers sealed with her data key) and a `decision_log` row of kind `snapshot` (vault migration 0003). What is stored is the result she saw, with the rule versions of that moment.
-- **Day 1 is the day she completed the Snapshot** in her time zone, not the day she opened the link. Looking at the same result again keeps the first record, so day 1 does not move.
+- **Day 1 is the day she saves her account** (screen 16; Ivana, 28 Dec 2026), in her time zone: the day the account is created, when she opens the link. An upload that arrives later (offline) does not move it. `snapshot.day1_local_date`; the day she completed the Snapshot stays in `completed_local_date`.
 - **Nothing is lost if the connection drops.** The two databases cannot share a transaction, so the phone keeps the Snapshot (`ltw.savedSnapshot.v1`) until the server confirms it, and sends it again on the next start or when the connection returns. Then no copy of her answers stays on the phone. A repeat is recognised and changes nothing.
 - **Never in the wrong account.** The Snapshot goes only to the account that used its screen-2 ticket (shared phones), and only while the health-data consent stands.
 - One Snapshot per account (DM-6): an address that already has one keeps the first (`snapshot_exists`), and the new answers stay on the phone.
 - Option ids for screens 9a (periods), 9b, 10 and 11: `content/snapshot-options.json`, read by both the screens and the server.
-- Not stored: her answer to 6a (question 9).
+- Not stored: her answer to 6a. When 6a was asked, saving writes a `safety_event` that says only that (question 9).
 
 ## PWA (`apps/web`, plan section 3)
 
@@ -106,8 +107,8 @@ npm run preview -w @ltw/web    # serve the build (with the service worker)
 
 - Answers stay on the phone (`localStorage`, key `ltw.snapshot.draft.v1`) until screen 16; refresh and Back keep them. Every exit clears them and records only `exit_shown {type}` (the analytics sender is a seam until the events endpoint exists).
 - Service worker (`scripts/sw-template.js`): precaches the shell so the crisis screen and its built-in numbers open offline; **never caches `/v1/`**.
-- Crisis numbers: `content/crisis-numbers.json` **[PROVISIONAL]** is the built-in fallback list. Only the emergency numbers from brief 8.2 (911 / 999) are in it; helplines are empty until the safety reviewer sends them.
-- Copy: `resources/en/app.json` is a **placeholder**. Strings listed in `_fromBrief` are quoted from the brief; the rest (marked `[PLACEHOLDER]` where it is safety text or has invented ids) must be replaced from Screen Copy.
+- Crisis numbers: `content/crisis-numbers.json` **[PROVISIONAL]** is the built-in fallback list. Helplines from Screen Copy v5.1, screen 15, and the emergency numbers from brief 8.2 (911 / 999). **The safety reviewer must confirm every number before real users see them.**
+- Copy: `resources/en/app.json` is Screen Copy v5.1 with Ivana's corrections. Strings that v5.1 does not have are marked `[PLACEHOLDER]` (question 36).
 - Design tokens in `src/styles/tokens.css` (placeholder values until Iva's design). rem units, tap targets ≥ 44 px, body text 16 px.
 - CI builds the PWA and fails if the JS is over 190 KB gzipped (brief limit 200 KB). Today: about 25 KB.
 
@@ -115,10 +116,10 @@ npm run preview -w @ltw/web    # serve the build (with the service worker)
 
 5. **Several items ticked on screen 3.** Brief 8.1 gives one exit per item but no order. `exitOrder` in `content/safety-entry.json` follows the order of the 8.1 table. **Open** (safety reviewer, Ivana).
 6. **Where "Close" on the crisis screen leads.** Answered by Ivana (17 Dec 2026), temporary: the calm end, see Snapshot question 3.
-7. **Age on screen 2.** Brief 8.1 gives the bands (under 18, outside 38–55) but not how she enters her age. Now a number in years. **Open** (Screen Copy).
+7. **Age on screen 2.** Brief 8.1 gives the bands (under 18, outside 38–55) but not how she enters her age. Answered by Screen Copy v5.1: a field with − / +. From an empty field the buttons start at 38. Under 18 and outside 38-55 are two different exits (`under_18`, `age`).
 8. **Offline mid-Snapshot.** Exits, 6a and the quiet-place question are decided on the server, so offline she sees "can't connect, try again" and stays on the screen. Brief 10.1 asks for offline only for the check-in and the crisis numbers. **Open** whether that is acceptable (Ivana).
-9. **safety_event before an account.** Brief 8.5 stores every safety event; 9.4 stores nothing before screen 16. The 6a route stores nothing, and her 6a answer is not sent on saving either; only the rule flags (6a was shown, personalisation stopped) are in the saved Snapshot. Whether saving should also write a safety_event for it is not covered by the answer to Q2. **Open** (Ivana, counsel).
-10. **9a periods options and roles.** Role ids are decided (Snapshot question 4). Periods options and all labels are still placeholders. **Open** (Screen Copy).
+9. **Her answer to 6a, and safety events before an account.** Answered by Ivana (28 Dec 2026), **[PROVISIONAL]** until counsel and the safety reviewer confirm. The answer is stored nowhere and never sent to the server. Recorded in the vault: 6a asked, 6a answered (not what; needed to ask once per streak), crisis screen opened. "Yes" before the account exists is only counted, with no link to her: the app raises the anonymous event `safety_route {screen: "crisis"}`, but **nothing counts it yet**, because the events endpoint (brief 11.1) is not built. While she is still in the Snapshot, "No" or "Prefer not to say" stays on her phone with the other answers (the result needs it for the Support link) and is dropped when she saves.
+10. **9a periods options and roles.** Answered by Screen Copy v5.1.
 
 ### Open questions from accounts and sign-in (not decided here; raise in the shared channel)
 
@@ -164,19 +165,19 @@ After the account is created on screen 16 (not screens 17 or 18: in the brief th
 | Engine (pure): form, answer check, card question, safety, patterns | `packages/engine/src/checkin/` |
 | API and storage (vault, sealed answers) | `apps/api/src/checkin/service.ts`, `apps/api/src/http/checkin.ts` |
 | PWA screens and offline outbox | `apps/web/src/screens/checkin.tsx`, `apps/web/src/outbox.ts` |
-| Copy | `resources/en/checkin.json` (**placeholder**: strings in `_fromBrief` are quoted from the brief) |
+| Copy | `resources/en/checkin.json` (Screen Copy v5.1; `[PLACEHOLDER]` where v5.1 has no text) |
 
 | Route | What it does |
 | --- | --- |
 | `GET /v1/checkin/today?timeZone=…` | Today's questions (ids) and, if she already checked in today, her answers to edit. `409 no_step` until she has a saved Snapshot and a step. |
 | `PUT /v1/checkin/{localDate}` | Saves or edits (one per local date, CLAUDE.md rule 12). Returns safety first, then pattern and offer. |
-| `POST /v1/checkin/{localDate}/safety-question` | Her answer to 6a asked again (brief 8.3); `yes` → crisis screen. |
+| `POST /v1/checkin/{localDate}/safety-question` | `{crisisShown}`: she answered 6a (brief 8.3). The answer is not sent; the phone opens the crisis screen itself, at once. |
 | `GET /v1/warnings`, `POST /v1/warnings/{id}/close` | Warnings stay in the account until she closes them (8.3). |
 | `POST /v1/unusual` | Screen 21 (8.4). Stores a `safety_event` only. |
 
 - Day 1, the topic and the card come from the vault rows written on screen 16 (see "First step" below). To try a later day without waiting: `npm run dev:seed-step -w @ltw/api -- --email you@example.com --topic sleep` (local only; replaces the step with a test one).
 - The card title, the card question and its answer texts come from `content/cards.json` with the form. Her answer is stored by position (`easier`, `same`, `harder` = better, same, worse), so card texts can change without touching stored answers.
-- Answers are sealed in the vault with her data key; only date, day number, topic, step and ids are in clear. Every warning, 6a question and screen-21 report is a `safety_event`. Every rule message (safety, pattern, offer) writes a `decision_log` row with what was counted and the content versions.
+- Answers are sealed in the vault with her data key; only date, day number, topic, step and ids are in clear. Every warning, 6a question and screen-21 report is a `safety_event`; her answer to 6a is not stored (question 9). Every rule message (safety, pattern, offer) writes a `decision_log` row with what was counted and the content versions.
 - Membership offer after a pattern: free users only, at most 2 in any 7 days (counts every `offer_event`). The offer screen (17) is not built, so screen 20 shows only the offer line.
 - Time zone (plan Q6, Ivana 17 Dec 2026): her days count in the zone where she did the Snapshot (`dayTimeZone` in `content/checkin-rules.json`; `phone` switches to the phone's zone). Each check-in also stores the zone the phone reported (`checkin.reported_time_zone`, vault migration 0002), so that switch stays possible. `GET /v1/checkin/today` returns `dayTimeZone`, and an offline check-in is dated in it.
 - Offline: the check-in opens from the last form kept on the phone, is saved in `ltw.checkinOutbox.v1`, and is sent on the `online` event or the next app start. A resend edits the same day (acceptance 12.1 #6). Background Sync in the service worker is not used yet.
@@ -185,23 +186,31 @@ After the account is created on screen 16 (not screens 17 or 18: in the brief th
 
 ### Open questions from the check-in (not decided here; raise in the shared channel)
 
-19. **"Did you get to try [step] yesterday?" on the day the step starts.** On day 1 (or the day a new step starts) she has not had the step yet. The brief lists the question as always required. Now it is always asked. **Open** (Ivana).
+19. **"Did you get to try [step] yesterday?" on the day the step starts.** On day 1 (or the day a new step starts) she has not had the step yet. The brief lists the question as always required. Now it is always asked. Screen Copy v5.1 has a "Your first check-in (day 1)", with the same question. Either there is no check-in on day 1, or day 1 needs a check-in without this question. **Open** (Ivana).
 20. **Card question after a missed day.** Brief 6.2 says both "day3 = the second check-in after that day" and (12.3) that the day-3 question must arrive on day 3. Now: the target is the step's start date + 1 (next) or + 2 (day3), asked at the first check-in on or after it, at most 2 days late. **Open** (Ivana).
 21. **Which cards are "evening and night cards"** ("last night" in question 2). The card JSON has no such field. `triedLastNightCards.cardIds` in `content/checkin-rules.json` is empty. **Open** (Ivana).
 22. **Is "What got in the way?" required after No?** Not marked; now optional. **Open** (Ivana).
-23. **"Very low 3 days in a row": check-ins or calendar days?** A missed day either breaks the streak or not. Now the last 3 check-ins (the more cautious reading), as the setting `streakCounts`. **Open** (safety reviewer).
-24. **6a again every time the streak holds, or once a week like the warning?** Now 6a is asked in every check-in where the streak holds (once per day); the warning text repeats at most weekly. Setting `safetyQuestionEveryTime`. **Open** (safety reviewer).
+23. **"Very low 3 days in a row": check-ins or calendar days?** Answered by Ivana (28 Dec 2026), **[PROVISIONAL]**: check-ins. The last three are all Very low and all in the last 7 days, today included; a skipped day does not break the streak (`length`, `withinDays`).
+24. **6a again every time the streak holds?** Answered by Ivana (28 Dec 2026), **[PROVISIONAL]**: once per streak, and again after 7 days if it goes on (`safetyQuestionRepeatDays`). Any better answer starts a new streak, which can ask again. Our reading: a 6a she closed without answering does not count as asked, so it comes back at her next check-in in the streak.
 25. **Pattern details.** "[n] of your last [m] nights": m is now the number of her check-ins in the 7 days. Two reasons at once: higher count first, then matrix order. The pattern shows only on a check-in that reports that reason that day (otherwise it would show, with an offer, every day for a week). **Open** (Ivana).
 26. **"Nothing clear" (Mood)** counts as a reason now; only "Not sure" is excluded in the brief. **Open** (Ivana).
 27. **Late offline check-ins and editing past days.** Now any date from day 1 to today is accepted (a check-in made offline can arrive days later). The brief only says the same day edits. **Open** (Ivana).
 28. **Safety route for a check-in made offline** (plan Q3). Answered by Ivana (17 Dec 2026): the phone checks "Very low" N days in a row itself and asks 6a at once, also offline. Built: the rule values and her last day ratings come with `GET /v1/checkin/today`; an offline 6a answer is sent right after its check-in syncs, so 6a is not asked twice.
 29. **After "Yes" on 6a in the check-in** the crisis screen opens and nothing else from that check-in follows (pattern, offer). **Open** (safety reviewer, Ivana).
 30. **Card JSON and Recommendation Library v7.** Received 28 Dec 2026: `content/cards.json`, see "First step".
-31. **Copy:** every check-in string not quoted from the brief is `[PLACEHOLDER]` (including the warning for "Very low" 3 days, screen 21 title and the card question wording). **Open** (Screen Copy).
+31. **Copy:** answered by Screen Copy v5.1, except the strings in question 36.
 
 ### Open question from saving the Snapshot
 
-32. **Saving days after completing.** If she finishes the Snapshot on Monday and saves on Thursday, day 1 is Monday (brief: day 1 is the day she completes the Snapshot), so she starts on day 4 with three days missed. **Open** whether that is wanted (Ivana).
+32. **Saving days after completing.** Answered by Ivana (28 Dec 2026): day 1 is the day she saves her account, so nothing is missed. Our reading: that is the day she opens the sign-in link, because the account does not exist before.
+
+### Open questions from Screen Copy v5.1 (for Ivana)
+
+33. **"Her words" on screen 12.** v5.1 turns her statements into "You're exhausted, but can't switch off at night…", but gives that wording only for s1 and s2. Now the statements show as she read them. The other 14 are needed.
+34. **"You've felt very low three days in a row."** With question 23 the three check-ins may not be three days in a row. The text is as in v5.1.
+35. **Our approach: the 13 links.** v5.1 says "as in v5", which is not in the repo. Paragraph 1 refers to "the guidance and research listed on this page", so the links are needed before launch.
+36. **Strings with no text in v5.1**, marked `[PLACEHOLDER]`: sign-in and "check your email" screens, push and reminder settings, the calm end after 6a "Yes", the "Prefer not to say" link to Support, errors on screen 16, saved offline, and the pattern sentences except "you woke up hot" and "work set it off".
+37. **Screen 20 after day 7.** "On day 7 we'll see together if it's helping" shows after every check-in, also after day 7 and to free users.
 
 ## First step (screens 12, 13, 14; brief 5)
 

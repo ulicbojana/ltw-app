@@ -108,9 +108,9 @@ describe('POST /v1/consent/ticket (screen 2)', () => {
   });
 
   it('gives no ticket on an age exit, and stores nothing', async () => {
-    for (const age of [16, 30, 60]) {
+    for (const [age, exit] of [[16, 'under_18'], [30, 'age'], [60, 'age']] as const) {
       const res = await post('/v1/consent/ticket', { age, healthTextVersion: HEALTH });
-      expect(res.json()).toEqual({ stored: false, exit: 'age', consentTicket: null });
+      expect(res.json()).toEqual({ stored: false, exit, consentTicket: null });
     }
     expect(await db.selectFrom('consent_ticket').selectAll().execute()).toEqual([]);
   });

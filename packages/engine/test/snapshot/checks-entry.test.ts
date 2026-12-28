@@ -81,7 +81,7 @@ describe('checkEntry (brief 8.1)', () => {
   const entry = parseEntryRules(entryJson);
 
   it.each([
-    [17, 'age'],
+    [17, 'under_18'],
     [18, 'age'],
     [37, 'age'],
     [38, null],
@@ -102,7 +102,7 @@ describe('checkEntry (brief 8.1)', () => {
   });
 
   it('with several items, the first exit in exitOrder wins', () => {
-    expect(checkEntry({ safetyItems: ['new_lump', 'pregnancy_birth_breastfeeding'] }, entry).exit).toBe('pregnancy');
+    expect(checkEntry({ safetyItems: ['weight_loss_or_lump', 'recent_birth_breastfeeding'] }, entry).exit).toBe('pregnancy');
   });
 
   it('rejects bad input', () => {
@@ -113,6 +113,6 @@ describe('checkEntry (brief 8.1)', () => {
   it('rejects broken rules', () => {
     expect(() => parseEntryRules({ ...entryJson, exitOrder: [] })).toThrow(EntryRulesError);
     expect(() => parseEntryRules({ ...entryJson, safetyCheckItems: [{ id: 'x', exit: 'nowhere' }] })).toThrow(EntryRulesError);
-    expect(() => parseEntryRules({ ...entryJson, age: { min: 18, rangeMin: 60, rangeMax: 50 } })).toThrow(EntryRulesError);
+    expect(() => parseEntryRules({ ...entryJson, age: { min: 18, rangeMin: 60, rangeMax: 50, underAgeExit: 'under_18', outOfRangeExit: 'age' } })).toThrow(EntryRulesError);
   });
 });

@@ -12,6 +12,7 @@ import { optionIds } from '../src/copy.js';
 describe('copy covers every id', () => {
   it('statements, topics, area words, patterns and links', () => {
     for (const topic of TOPICS) {
+      expect(t(`topic.subtitles.${topic}`)).not.toBe('');
       expect(t(`snapshot.topics.${topic}`)).not.toBe('');
       for (const s of STATEMENTS[topic]) expect(t(`snapshot.statements.${s}`)).not.toBe('');
     }
@@ -73,6 +74,15 @@ describe('crisis numbers (brief 8.5)', () => {
     for (const c of FALLBACK_NUMBERS) {
       expect(c.emergency).toMatch(/^\d+$/);
       expect(t(`countries.${c.id}`)).not.toBe('');
+      expect(t(`countryNames.${c.id}`)).not.toBe('');
+      expect(c.helplines.length).toBeGreaterThan(0);
+      for (const h of c.helplines) {
+        expect(t(`crisis.helplines.${h.id}`)).not.toBe('');
+        for (const n of h.numbers) {
+          expect(n.tel).toBe(n.show.replace(/\D/g, ''));
+          if (n.network) expect(t(`crisis.networks.${n.network}`)).not.toBe('');
+        }
+      }
     }
   });
 

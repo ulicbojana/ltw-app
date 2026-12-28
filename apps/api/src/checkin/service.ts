@@ -36,7 +36,7 @@ import { DataKeyGoneError, type VaultKeyring } from '../db/vault/keyring.js';
  * Daily check-in (brief 6.1, 6.2, 6.4) and the safety routes while she uses the app (8.3).
  * Server side: the phone never runs these rules (CLAUDE.md rule 11).
  *
- * - Her journey comes from the vault: day 1 from `snapshot.completed_local_date`, the topic and
+ * - Her journey comes from the vault: day 1 from `snapshot.day1_local_date`, the topic and
  *   card from her active `step`. Both are stored on screen 16 (src/snapshot/service.ts). Without
  *   them the check-in answers `no_step`.
  * - One check-in per calendar day in her time zone (CLAUDE.md rule 12): the row is keyed by
@@ -72,8 +72,6 @@ export class CheckinError extends Error {
     this.name = 'CheckinError';
   }
 }
-
-export type SafetyAnswer = 'yes' | 'no' | 'prefer_not_to_say';
 
 export interface AfterCheckin {
   safety: { askSafetyQuestion: boolean; warnings: string[] };
@@ -119,7 +117,7 @@ function dayZone(deps: CheckinDeps, snapshotTimeZone: string | undefined, phoneT
 }
 
 async function loadJourney(deps: CheckinDeps, pid: string): Promise<Journey> {
-  const snap = await deps.vault.selectFrom('snapshot').select(['completed_local_date', 'time_zone']).where('pid', '=', pid).executeTakeFirst();
+  const snap = await deps.vault.selectFrom('snapshot').select(['day1_local_date', 'time_zone']).where('pid', '=', pid).executeTakeFirst();
   const step = await deps.vault
     .selectFrom('step')
     .select(['id', 'card_id', 'topic', 'start_local_date'])
@@ -133,7 +131,7 @@ async function loadJourney(deps: CheckinDeps, pid: string): Promise<Journey> {
     .where('step_id', '=', step.id)
     .execute();
   return {
-    day1: snap.completed_local_date,
+    day1: snap.day1_local_date,
     stepId: step.id,
     cardId: step.card_id,
     topic: step.topic,
@@ -168,15 +166,16 @@ function fromPayload(p: CheckinPayload): CheckinValues {
 }
 
 /**
- * What the phone needs to run the "Very low N days in a row" rule offline and ask 6a straight away
- * (plan Q3, Ivana 17 Dec 2026): the [PROVISIONAL] rule values and the day ratings of her last
- * check-ins (index into `dayRating`, nothing else). The server still evaluates the rule when the
+ * What the phone needs to run the "Very low N times in a row" rule offline and ask 6a straight away
+ * (plan Q3, Ivana 17 Dec 2026): the [PROVISIONAL] rule values, the day ratings of her last
+ * check-ins (index into `dayRating`, nothing else) and when she last answered 6a (not what). The server still evaluates the rule when the
  * check-in syncs; the phone's check only makes sure 6a is not delayed until then.
  */
 export interface OfflineSafety {
   safetyRulesVersion: string;
-  veryLowStreak: { warning: string; dayRatingAtMost: number; length: number; streakCounts: 'checkins' | 'calendar_days'; askSafetyQuestion: boolean };
+  veryLowStreak: CheckinSafetyRules['veryLowStreak'];
   recent: { localDate: LocalDate; dayRating: number }[];
+  lastSafetyQuestionOn: LocalDate | null;
 }
 
 export interface TodayCheckin {
@@ -187,6 +186,21 @@ export interface TodayCheckin {
   offlineSafety: OfflineSafety;
 }
 
+/** The date of the last check-in where she answered 6a. What she answered is not stored. */
+async function lastSafetyQuestionOn(vault: Kysely<VaultDatabase>, pid: string, until: LocalDate): Promise<LocalDate | null> {
+  const row = await vault
+    .selectFrom('safety_event')
+    .select('local_date')
+    .where('pid', '=', pid)
+    .where('screen', '=', 'checkin')
+    .where('type', '=', 'safety_question_answered')
+    .where('local_date', '<=', until)
+    .orderBy('local_date', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  return row?.local_date ?? null;
+}
+
 async function offlineSafety(deps: CheckinDeps, pid: string, key: Uint8Array, today: LocalDate): Promise<OfflineSafety> {
   const s = deps.content.checkinSafetyRules;
   const rows = await deps.vault
@@ -195,17 +209,13 @@ async function offlineSafety(deps: CheckinDeps, pid: string, key: Uint8Array, to
     .where('pid', '=', pid)
     .where('local_date', '<=', today)
     .orderBy('local_date', 'desc')
-    .limit(s.veryLowStreak.length)
+    // One check-in per day, so this many rows cover every window the rule looks at.
+    .limit(Math.max(s.veryLowStreak.length, s.veryLowStreak.withinDays, s.veryLowStreak.safetyQuestionRepeatDays))
     .execute();
   return {
     safetyRulesVersion: s.version,
-    veryLowStreak: {
-      warning: s.veryLowStreak.warning,
-      dayRatingAtMost: s.veryLowStreak.dayRatingAtMost,
-      length: s.veryLowStreak.length,
-      streakCounts: s.veryLowStreak.streakCounts,
-      askSafetyQuestion: s.veryLowStreak.askSafetyQuestion,
-    },
+    veryLowStreak: s.veryLowStreak,
+    lastSafetyQuestionOn: await lastSafetyQuestionOn(deps.vault, pid, today),
     recent: rows
       .map((r) => ({ localDate: r.local_date, dayRating: fromPayload(open(key, { table: 'checkin', pid }, r.payload_enc)).dayRating }))
       .reverse(),
@@ -244,28 +254,19 @@ function digest(value: unknown): string {
     .digest('hex');
 }
 
-/** Check-ins the rules need: every window, plus the last few for a streak counted by check-ins. */
+/** Check-ins the rules need: every window, today included. */
 async function history(deps: CheckinDeps, pid: string, key: Uint8Array, date: LocalDate): Promise<CheckinRecord[]> {
   const { checkinRules: r, checkinSafetyRules: s } = deps.content;
-  const days = Math.max(r.pattern.windowDays, ...s.reasonWarnings.map((w) => w.windowDays), s.veryLowStreak.length);
+  const days = Math.max(r.pattern.windowDays, ...s.reasonWarnings.map((w) => w.windowDays), s.veryLowStreak.withinDays, s.veryLowStreak.safetyQuestionRepeatDays);
   const from = addDays(date, -(days - 1));
-  const inWindow = await deps.vault
+  const rows = await deps.vault
     .selectFrom('checkin')
     .select(['id', 'local_date', 'topic', 'payload_enc'])
     .where('pid', '=', pid)
     .where('local_date', '>=', from)
     .where('local_date', '<=', date)
     .execute();
-  const lastN = await deps.vault
-    .selectFrom('checkin')
-    .select(['id', 'local_date', 'topic', 'payload_enc'])
-    .where('pid', '=', pid)
-    .where('local_date', '<=', date)
-    .orderBy('local_date', 'desc')
-    .limit(s.veryLowStreak.length)
-    .execute();
-  const rows = new Map([...inWindow, ...lastN].map((row) => [row.id, row]));
-  return [...rows.values()].map((row) => ({
+  return rows.map((row) => ({
     localDate: row.local_date,
     topic: row.topic,
     values: fromPayload(open(key, { table: 'checkin', pid }, row.payload_enc)),
@@ -351,14 +352,6 @@ export async function saveCheckin(
       .select(['id', 'warning_type', 'last_shown_at', 'closed_at'])
       .where('pid', '=', pid)
       .execute();
-    const answered6a = await tx
-      .selectFrom('safety_event')
-      .select('id')
-      .where('pid', '=', pid)
-      .where('local_date', '=', localDate)
-      .where('screen', '=', 'checkin')
-      .where('type', 'like', 'safety_question_answer_%')
-      .executeTakeFirst();
     const previousPattern = await tx
       .selectFrom('pattern_event')
       .select(['with_offer'])
@@ -379,7 +372,7 @@ export async function saveCheckin(
       topic: form.topic,
       history: hist,
       warnings: warnings.map((w) => ({ warning: w.warning_type, lastShownAt: new Date(w.last_shown_at), closed: w.closed_at !== null })),
-      safetyQuestionAnsweredToday: answered6a !== undefined,
+      lastSafetyQuestionOn: await lastSafetyQuestionOn(tx, pid, localDate),
       plan: user?.plan ?? 'free',
       offersInWindow: Number(offers.n),
       offerAlreadyShownToday: previousPattern?.with_offer === true,
@@ -475,23 +468,28 @@ export async function saveCheckin(
   };
 }
 
-/** Her answer to 6a, asked again in the check-in (brief 8.3). "Yes" goes to the crisis screen. */
-export async function answerSafetyQuestion(deps: CheckinDeps, pid: string, localDate: LocalDate, answer: SafetyAnswer): Promise<{ crisis: boolean }> {
+/**
+ * She answered 6a in the check-in (brief 8.3). Her answer is not stored and never sent here (Ivana,
+ * 28 Dec 2026, [PROVISIONAL] until counsel and the safety reviewer confirm): only that 6a was
+ * answered, so it is asked once per streak, and whether the phone opened the crisis screen.
+ */
+export async function recordSafetyQuestion(deps: CheckinDeps, pid: string, localDate: LocalDate, crisisShown: boolean): Promise<void> {
   const now = clock(deps);
   const row = await deps.vault.selectFrom('checkin').select('id').where('pid', '=', pid).where('local_date', '=', localDate).executeTakeFirst();
   if (!row) throw new CheckinError('no_checkin', 'No check-in for that day');
-  const version = deps.content.checkinSafetyRules.version;
-  const events = [
-    { type: `safety_question_answer_${answer}`, screen: 'checkin' },
-    ...(answer === 'yes' ? [{ type: 'crisis_shown', screen: 'crisis' }] : []),
-  ];
-  for (const e of events) {
-    await deps.vault
-      .insertInto('safety_event')
-      .values({ id: randomUUID(), pid, ...e, local_date: localDate, at: now, safety_content_version: version })
-      .execute();
-  }
-  return { crisis: answer === 'yes' };
+  const event = (type: string, screen: string) => ({
+    id: randomUUID(),
+    pid,
+    type,
+    screen,
+    local_date: localDate,
+    at: now,
+    safety_content_version: deps.content.checkinSafetyRules.version,
+  });
+  await deps.vault
+    .insertInto('safety_event')
+    .values([event('safety_question_answered', 'checkin'), ...(crisisShown ? [event('crisis_shown', 'crisis')] : [])])
+    .execute();
 }
 
 /** Warnings that stay in the account until she closes them (brief 8.3). */

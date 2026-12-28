@@ -1,51 +1,103 @@
 {
-  "_source": "PLACEHOLDER. Strings listed in _fromBrief are quoted from LTW Developer Brief v1 (sections 5.4, 5.6, 6.1, 6.4, 8.3, 8.4); every other string is a developer stand-in, marked [PLACEHOLDER] where it is safety text or invented. All of it must be replaced word for word from Screen Copy v5.1 + Corrections v7 (or v5.2). Safety texts (warnings, 6a, screen 21) also need sign-off from the safety reviewer and Ivana. Card titles, card questions and their answers come from content/cards.json.",
-  "_fromBrief": [
-    "dayRating.question", "dayRating.options", "tried.question", "tried.options", "barrier.question", "barrier.options",
-    "topicQuestion", "wakings.question", "wakings.options", "reasons.question", "reasons.options.sleep", "reasons.options.mood",
-    "reasons.options.focus", "reasons.options.body", "cardQuestion.options", "anythingElse.question", "anythingElse.extras",
-    "unusualLink", "pattern.lineNights", "pattern.lineDays", "pattern.phrase.sleep.felt_hot", "pattern.phrase.mood.work",
-    "pattern.follow", "offer.line", "warnings.toilet_waking", "warnings.bad_dreams", "unusual.items", "unusual.somethingElse",
-    "topics"
-  ],
-  "title": "Check-in",
-  "intro": "[PLACEHOLDER] About 30 seconds.",
-  "optional": "[PLACEHOLDER] Optional",
-  "save": "[PLACEHOLDER] Save",
+  "_source": "Screen Copy v5.1 (screens 19-21), word for word. Do not edit wording here; flag problems instead. Strings marked [PLACEHOLDER], and pattern.phrase.mood.work (brief 6.4), have no text in Screen Copy v5.1. Safety texts (warnings, 6a, screen 21) also need sign-off from the safety reviewer and Ivana. Card titles, card questions and their answers come from content/cards.json.",
+  "title": "Today's check-in",
+  "titleFirst": "Your first check-in",
+  "save": "Done",
   "saving": "[PLACEHOLDER] Saving…",
   "required": "[PLACEHOLDER] Please answer the questions above to save.",
   "noStep": "[PLACEHOLDER] Your check-in starts once your first step is saved.",
-  "dayLabel": "[PLACEHOLDER] Day {day}",
   "editing": "[PLACEHOLDER] You already checked in today. You can change your answers.",
-  "open": "[PLACEHOLDER] Today's check-in",
-  "openDone": "[PLACEHOLDER] Change today's check-in",
+  "open": "How are you today? · 30 seconds",
   "unusualLink": "Something unusual? Tell us",
-  "topics": { "sleep": "Sleep", "mood": "Mood", "focus": "Focus", "body": "Body" },
+  "topics": {
+    "sleep": "Sleep",
+    "mood": "Mood",
+    "focus": "Focus",
+    "body": "Body"
+  },
   "dayRating": {
     "question": "How are you today?",
-    "options": { "very_low": "Very low", "low": "Low", "ok": "OK", "good": "Good", "very_good": "Very good" }
+    "options": {
+      "very_low": "Very low",
+      "low": "Low",
+      "ok": "OK",
+      "good": "Good",
+      "very_good": "Very good"
+    }
   },
   "tried": {
     "question": "Did you get to try {step} yesterday?",
     "questionLastNight": "Did you get to try {step} last night?",
-    "options": { "yes": "Yes", "partly": "Partly", "no": "No" }
+    "options": {
+      "yes": "Yes",
+      "partly": "Partly",
+      "no": "No"
+    }
   },
   "barrier": {
-    "question": "What got in the way?",
-    "options": { "time": "Time", "energy": "Energy", "space_or_privacy": "Space or privacy", "forgot": "I forgot", "didnt_feel_right": "It didn't feel right" }
+    "question": "No worries. What got in the way?",
+    "options": {
+      "time": "Time",
+      "energy": "Energy",
+      "space_or_privacy": "Space or privacy",
+      "forgot": "I forgot",
+      "didnt_feel_right": "It didn't feel right"
+    }
   },
   "topicQuestion": {
-    "sleep": { "question": "How did last night feel?", "options": { "awful": "Awful", "poor": "Poor", "ok": "OK", "good": "Good" } },
-    "mood": { "question": "How was your mood yesterday?", "options": { "low": "Low", "up_and_down": "Up and down", "steady": "Steady", "good": "Good" } },
-    "focus": { "question": "How was your focus yesterday?", "options": { "hard": "Hard", "patchy": "Patchy", "ok": "OK", "good": "Good" } },
-    "body": { "question": "How did your body feel yesterday?", "options": { "hard": "Hard", "uncomfortable": "Uncomfortable", "ok": "OK", "good": "Good" } }
+    "sleep": {
+      "question": "How did last night feel?",
+      "options": {
+        "awful": "Awful",
+        "poor": "Poor",
+        "ok": "OK",
+        "good": "Good"
+      }
+    },
+    "mood": {
+      "question": "How was your mood yesterday?",
+      "options": {
+        "low": "Low",
+        "up_and_down": "Up and down",
+        "steady": "Steady",
+        "good": "Good"
+      }
+    },
+    "focus": {
+      "question": "How was your focus yesterday?",
+      "options": {
+        "hard": "Hard",
+        "patchy": "Patchy",
+        "ok": "OK",
+        "good": "Good"
+      }
+    },
+    "body": {
+      "question": "How did your body feel yesterday?",
+      "options": {
+        "hard": "Hard",
+        "uncomfortable": "Uncomfortable",
+        "ok": "OK",
+        "good": "Good"
+      }
+    }
   },
   "wakings": {
     "question": "Did you wake in the night?",
-    "options": { "no": "No", "once": "Once", "a_few_times": "A few times", "many_times": "Many times" }
+    "options": {
+      "no": "No",
+      "once": "Once",
+      "a_few_times": "A few times",
+      "many_times": "Many times"
+    }
   },
   "reasons": {
-    "question": { "sleep": "What woke you?", "mood": "What set it off?", "focus": "When it slipped, what was going on?", "body": "What did you notice?" },
+    "question": {
+      "sleep": "What woke you? Tick all that fit.",
+      "mood": "What set it off?",
+      "focus": "When it slipped, what was going on?",
+      "body": "What did you notice?"
+    },
     "options": {
       "sleep": {
         "felt_hot": "I felt hot",
@@ -56,9 +108,26 @@
         "someone_something_else": "Someone or something else (kids, partner, noise)",
         "not_sure": "Not sure"
       },
-      "mood": { "work": "Work", "home_family": "Home or family", "being_tired": "Being tired", "my_body": "My body", "nothing_clear": "Nothing clear" },
-      "focus": { "tired": "Tired", "too_much_at_once": "Too much at once", "interruptions": "Interruptions", "worry": "Worry", "not_sure": "Not sure" },
-      "body": { "waves_of_heat": "Waves of heat", "aches": "Aches", "heavy_tired": "Heavy or tired", "leaks_needing_to_go": "Leaks or needing to go often" }
+      "mood": {
+        "work": "Work",
+        "home_family": "Home or family",
+        "being_tired": "Being tired",
+        "my_body": "My body",
+        "nothing_clear": "Nothing clear"
+      },
+      "focus": {
+        "tired": "Tired",
+        "too_much_at_once": "Too much at once",
+        "interruptions": "Interruptions",
+        "worry": "Worry",
+        "not_sure": "Not sure"
+      },
+      "body": {
+        "waves_of_heat": "Waves of heat",
+        "aches": "Aches",
+        "heavy_tired": "Heavy or tired",
+        "leaks_needing_to_go": "Leaks or needing to go often"
+      }
     }
   },
   "cardQuestion": {
@@ -66,16 +135,20 @@
   },
   "anythingElse": {
     "question": "Anything else today?",
-    "extras": { "unusual_bleeding": "Unusual bleeding" }
+    "extras": {
+      "unusual_bleeding": "Unusual bleeding"
+    }
   },
   "queued": {
     "title": "[PLACEHOLDER] Saved on this phone",
     "body": "[PLACEHOLDER] You're offline. Your check-in is saved on this phone and will be sent when you're back online."
   },
   "after": {
-    "title": "[PLACEHOLDER] Thanks for checking in",
-    "done": "[PLACEHOLDER] Done",
-    "saved": "[PLACEHOLDER] Your check-in is saved."
+    "eyebrow": "Saved",
+    "title": "Thanks for checking in.",
+    "tried": "Well done for trying your step. On day 7 we'll see together if it's helping.",
+    "notTried": "Life gets in the way sometimes. That's okay.",
+    "done": "Done"
   },
   "pattern": {
     "lineNights": "{n} of your last {m} nights, {phrase}.",
@@ -111,25 +184,27 @@
       }
     }
   },
-  "offer": { "line": "Members get a step made for exactly this." },
+  "offer": {
+    "line": "Members get a step made for exactly this."
+  },
   "warnings": {
     "title": "[PLACEHOLDER] Worth knowing",
     "close": "[PLACEHOLDER] Close",
-    "very_low_streak": "[PLACEHOLDER] You've felt very low for a few days in a row. You don't have to carry this alone.",
+    "very_low_streak": "You've felt very low three days in a row. That's worth talking to your doctor about.",
     "toilet_waking": "Waking up to use the toilet this often is worth checking with your doctor.",
     "bad_dreams": "Bad dreams on most nights are worth talking through with your doctor."
   },
-  "safetyAgain": {
-    "title": "[PLACEHOLDER] Can we check how you are?"
-  },
   "unusual": {
-    "title": "[PLACEHOLDER] Something unusual",
-    "lead": "[PLACEHOLDER] What did you notice?",
-    "items": { "bleeding": "Unusual bleeding", "lump": "A new lump", "weight_loss": "Losing weight without trying", "something_else": "Something else" },
-    "checkedSoon": "[PLACEHOLDER] {item} often has a simple explanation, but it's worth getting checked soon. You can keep your step going while you wait to see your doctor.",
+    "title": "Something unusual?",
+    "items": {
+      "bleeding": "Unusual bleeding",
+      "lump": "A new lump",
+      "weight_loss": "Losing weight without trying",
+      "something_else": "Something else"
+    },
+    "checkedSoon": "{item} often has a simple explanation, but it's worth getting checked soon. You can keep your step going while you wait to see your doctor.",
     "somethingElse": "If something feels new or worrying, it's always worth checking with your doctor.",
-    "back": "[PLACEHOLDER] Back to the check-in",
-    "done": "[PLACEHOLDER] Done"
+    "done": "Done"
   },
   "cards": {
     "unknown": "[PLACEHOLDER] your step"

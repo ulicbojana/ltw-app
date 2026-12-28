@@ -126,6 +126,7 @@ export function registerSnapshotRoutes(
       topicOrder: result.topicOrder,
       areaWords: result.areaWords,
       herWords: result.herWords,
+      mostOften: result.mostOften,
       unanswered: result.unanswered,
       pattern: result.pattern,
       links: result.links,

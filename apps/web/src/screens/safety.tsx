@@ -4,26 +4,28 @@
  * crisis screen is never blank, also offline (CLAUDE.md rule 10).
  */
 import { useState } from 'preact/hooks';
-import { t, tList } from '../copy.js';
+import { hasCopy, t, tList } from '../copy.js';
 import { FALLBACK_NUMBERS, countryFromTimeZone, phoneTimeZone, type CountryNumbers } from '../crisis.js';
 
 function NumbersFor({ country, withEmergency }: { country: CountryNumbers; withEmergency: boolean }) {
   return (
-    <section class="numbers" aria-label={t(`countries.${country.id}`)}>
-      <h2>{t(`countries.${country.id}`)}</h2>
-      {country.helplines.length === 0 ? (
-        <p class="muted">{t('crisis.noHelplines')}</p>
-      ) : (
-        <ul class="plain">
-          {country.helplines.map((h) => (
-            <li key={h.number}>
-              <a class="call" href={`tel:${h.number}`}>
-                {t(h.labelKey)} · {h.number}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+    <section class="numbers" aria-label={t(`countryNames.${country.id}`)}>
+      <h2>{t(`countryNames.${country.id}`)}</h2>
+      {country.helplines.map((h) => (
+        <div key={h.id}>
+          <h3>{t(`crisis.helplines.${h.id}`)}</h3>
+          <ul class="plain">
+            {h.numbers.map((n) => (
+              <li key={n.tel}>
+                <a class="call" href={`tel:${n.tel}`}>
+                  {n.show}
+                  {n.network && ` (${t(`crisis.networks.${n.network}`)})`}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
       {withEmergency && (
         <p>
           <a class="call call--emergency" href={`tel:${country.emergency}`}>
@@ -42,7 +44,6 @@ export function NumbersList({ withEmergency, timeZone = phoneTimeZone() }: { wit
   const others = FALLBACK_NUMBERS.filter((c) => c !== own);
   return (
     <>
-      <p>{t('crisis.free')}</p>
       {own && <NumbersFor country={own} withEmergency={withEmergency} />}
       {own && !showAll && (
         <button type="button" class="link-button" onClick={() => setShowAll(true)}>
@@ -57,6 +58,7 @@ export function NumbersList({ withEmergency, timeZone = phoneTimeZone() }: { wit
 export function Crisis({ onClose }: { onClose: () => void }) {
   return (
     <>
+      <p>{t('crisis.body')}</p>
       <NumbersList withEmergency />
       <button type="button" class="primary" onClick={onClose}>
         {t('crisis.close')}
@@ -69,7 +71,7 @@ export function Crisis({ onClose }: { onClose: () => void }) {
 export function Support() {
   return (
     <>
-      <p>{t('support.lead')}</p>
+      <p>{t('support.body')}</p>
       <NumbersList withEmergency={false} />
     </>
   );
@@ -81,15 +83,37 @@ export function Exit({ type, onRestart }: { type: string; onRestart: () => void 
     <>
       <p>{t(`exit.${type}.body`)}</p>
       {questions.length > 0 && (
-        <ol>
-          {questions.map((q) => (
-            <li key={q}>{q}</li>
-          ))}
-        </ol>
+        <>
+          <p class="lead">{t(`exit.${type}.ask`)}</p>
+          <ul>
+            {questions.map((q) => (
+              <li key={q}>{q}</li>
+            ))}
+          </ul>
+        </>
       )}
+      {hasCopy(`exit.${type}.small`) && <p class="muted">{t(`exit.${type}.small`)}</p>}
       <button type="button" class="link-button" onClick={onRestart}>
         {t('common.startAgain')}
       </button>
+    </>
+  );
+}
+
+/** Our approach (26). */
+export function Approach() {
+  return (
+    <>
+      {tList('approach.paragraphs').map((p) => (
+        <p key={p}>{p}</p>
+      ))}
+      <h2>{t('approach.whyTitle')}</h2>
+      <p>{t('approach.why')}</p>
+      <h2>{t('approach.dontTitle')}</h2>
+      <p>{t('approach.dont')}</p>
+      <h2>{t('approach.sourcesTitle')}</h2>
+      <p>{t('approach.sources')}</p>
+      <p class="muted">{t('approach.sourcesNote')}</p>
     </>
   );
 }

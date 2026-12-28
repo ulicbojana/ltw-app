@@ -1,8 +1,8 @@
 {
-  "version": "safety-snapshot-0.2.0",
-  "date": "2026-12-17",
+  "version": "safety-snapshot-0.3.0",
+  "date": "2026-12-28",
   "status": "PROVISIONAL",
-  "note": "All values in this file are [PROVISIONAL] until the safety reviewer confirms them (brief 8, 12.4). Changes need sign-off from the safety reviewer and Ivana.",
+  "note": "All values in this file are [PROVISIONAL] until the safety reviewer confirms them (brief 8, 12.4). Changes need sign-off from the safety reviewer and Ivana. 'doctorWarning' shows the warning on the result (screen 12); the pattern and the first step go on as usual (Ivana, 28 Dec 2026).",
   "source": "LTW Developer Brief v1 (unified), section 8.2",
   "rules": {
     "showSafetyQuestion": {
@@ -11,7 +11,7 @@
         { "statementAtLeast": { "statement": "m4", "answer": "almostAlways" } }
       ]
     },
-    "stopPersonalisation": {
+    "doctorWarning": {
       "all": [
         { "statementAtLeast": { "statement": "m3", "answer": "almostAlways" } },
         { "statementAtLeast": { "statement": "m4", "answer": "almostAlways" } }

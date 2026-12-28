@@ -90,7 +90,7 @@ describe('decision record (plan Q2)', () => {
   const d = { ...emptyDraft(), chosenTopic: 'sleep' as const, answers: { s1: 'often' as const }, roles: ['none'] };
   const r = (record: string | null, rulesVersion = 'r1') => ({ record, rulesVersion, safety: { safetyRulesVersion: 's1' } }) as never;
 
-  it('keeps the first record when the same result is shown again: day 1 is the day she completed it', () => {
+  it('keeps the first record when the same result is shown again', () => {
     const first = withRecord(d, r('a'));
     expect(first.record).toBe('a');
     expect(withRecord(first, r('b')).record).toBe('a');

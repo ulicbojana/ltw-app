@@ -1,6 +1,6 @@
 /**
  * Calendar dates as 'YYYY-MM-DD' strings (her local date). Pure helpers: no clock inside.
- * Day numbers count from 1 (CLAUDE.md rule 1): day 1 is the day she completed the Snapshot.
+ * Day numbers count from 1 (CLAUDE.md rule 1): day 1 is the day she saved her account (screen 16).
  */
 
 export type LocalDate = string;

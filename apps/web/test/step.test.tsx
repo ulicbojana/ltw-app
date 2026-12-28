@@ -25,11 +25,12 @@ const view = (id: string, over: Partial<StepView> = {}): StepView => {
 };
 const score = (step: StepView | null, over: Partial<ScoreResponse> = {}): ScoreResponse => ({
   stored: false,
-  safety: { safetyRulesVersion: 's', showSafetyQuestion: false, personalisationStopped: false },
+  safety: { safetyRulesVersion: 's', showSafetyQuestion: false, doctorWarning: false },
   rulesVersion: 'r',
   topicOrder: ['mood', 'sleep', 'focus', 'body'],
   areaWords: { mood: 'a_little', sleep: 'a_lot', focus: 'not_much', body: 'quite_a_bit' },
   herWords: [],
+  mostOften: { mood: null, sleep: null, focus: null, body: null },
   unanswered: [],
   pattern: 'stretched_thin',
   links: [],
@@ -47,7 +48,7 @@ const draft = (over: Partial<SnapshotDraft> = {}): SnapshotDraft => ({
   chosenTopic: 'mood',
   answers: { m1: 'often' },
   roles: ['none'],
-  periods: 'irregular',
+  periods: 'changing',
   medicines: ['none'],
   time: '15',
   energy: 'some',

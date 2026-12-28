@@ -60,14 +60,14 @@ Everything that is a value (thresholds, link lifetimes, offer caps, the deletion
 | DM-3 | **What survives account deletion.** Today deleting `app_user` removes consents, subscriptions and offer events too. Counsel may want proof of consent or payment records kept for a time. | Brief 9.5, 10.4 (deletion period [PROVISIONAL]). | Counsel |
 | DM-4 | **Plan 4.3 vs A1.** Plan table 4.3 lists check-in fields (day rating, tried, reasons…) as plain columns; assumption A1 says answers are encrypted and only query fields stay in clear. This code follows A1: those fields are in `checkin.payload_enc`. | Plan should say one thing. | Developer (18 Dec review) |
 | DM-5 | **Safety events after deletion.** `safety_event` rows are deleted with her vault subject, so the safety reviewer's audit trail loses them. Keeping them without `pid` is possible. | Brief 8.5 (audit) vs 9.5 (delete). Tied to Q8. | Safety reviewer, counsel |
-| DM-6 | **One Snapshot per account.** `snapshot.pid` is unique, because day 1 is the day she completes the Snapshot. The brief has no retake. | If a retake is added, day counting needs a rule. | Ivana |
+| DM-6 | **One Snapshot per account.** `snapshot.pid` is unique. Day 1 (`snapshot.day1_local_date`, vault migration 0004) is the day she saved her account; `completed_local_date` is the day she completed the Snapshot. The brief has no retake. | If a retake is added, day counting needs a rule. | Ivana |
 
 ## Parts waiting on open questions
 
 | Question | What is built now | What may change |
 |---|---|---|
 | Q2 pre-account decision log | **Answered and built:** the record is stored on saving, as `decision_log.kind = 'snapshot'` (vault migration 0003). `decision_log.pid` stays required; nothing before screen 16 is stored. | The first step has its own record, `kind = 'first_step'`. |
-| Q2 / Q8 safety events before an account | `safety_event.pid` may be null, as plan 4.3 says. Exits still write nothing (CLAUDE.md rule 9). | Q8 decides who sees what. |
+| Q2 / Q8 safety events before an account | **Answered (28 Dec 2026):** an event before the account is only counted, never linked to her. On saving, `safety_event` gets only that 6a was asked (screen `6a`). Her answer is stored nowhere; migration 0004 removes it from older check-in events. | [PROVISIONAL] until counsel and the safety reviewer confirm. |
 | Q4 analytics properties | No analytics store in this change. | Built once Q4 is answered. |
 | Q5 decision log in the console | Candidates, points, filters and reason are in `details_enc`. | Q5 decides which of these the console may show. |
 | Q6 time-zone changes | Only "one check-in per local date" is enforced; each check-in stores its `time_zone`. No rule on `day_number` across a change. | Q6 decides the algorithm; a constraint may follow. |

@@ -182,6 +182,6 @@ describe('determinism and versioning', () => {
   it('records the rules versions used', () => {
     const r = score(input());
     expect(r.rulesVersion).toBe('snapshot-rules-1.2.0');
-    expect(r.safety.safetyRulesVersion).toBe('safety-snapshot-0.2.0');
+    expect(r.safety.safetyRulesVersion).toBe('safety-snapshot-0.3.0');
   });
 });

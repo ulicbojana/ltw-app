@@ -1,11 +1,35 @@
 {
-  "version": "crisis-numbers-0.1.0",
-  "date": "2026-12-14",
+  "version": "crisis-numbers-0.2.0",
+  "date": "2026-12-28",
   "status": "PROVISIONAL",
-  "note": "Safety content, [PROVISIONAL] until the safety reviewer confirms it (brief 8.5, 12.4: crisis numbers due 18 Dec). Changes need sign-off from the safety reviewer and Ivana. The client ships this file as the built-in fallback list (CLAUDE.md rule 10). Emergency numbers are the two named in brief 8.2 ('call [911/999]'). Helpline numbers are EMPTY on purpose: they must come from the safety reviewer, not from the developer. The time-zone lists are a developer guess for the launch markets (brief 8.5: country comes from time zone and IP).",
-  "source": "LTW Developer Brief v1 (unified), sections 8.2 and 8.5",
+  "note": "Safety content, [PROVISIONAL]: every number must be confirmed by the safety reviewer before real users see it (Screen Copy v5.1, screen 15; brief 8.5, 12.4). Changes need sign-off from the safety reviewer and Ivana. The client ships this file as the built-in fallback list (CLAUDE.md rule 10). Helplines are copied from Screen Copy v5.1; 'tel' is the same number without spaces and signs. Emergency numbers are the two named in brief 8.2. Names and network notes: resources/en/app.json 'crisis.helplines' and 'crisis.networks'. The time-zone lists are a developer guess for the launch markets (brief 8.5: country comes from time zone and IP).",
+  "source": "LTW Screen Copy v5.1, screen 15; LTW Developer Brief v1 (unified), sections 8.2 and 8.5",
   "countries": [
-    { "id": "PH", "timeZones": ["Asia/Manila"], "emergency": "911", "helplines": [] },
-    { "id": "MY", "timeZones": ["Asia/Kuala_Lumpur", "Asia/Kuching"], "emergency": "999", "helplines": [] }
+    {
+      "id": "PH",
+      "timeZones": ["Asia/Manila"],
+      "emergency": "911",
+      "helplines": [
+        { "id": "ncmh", "numbers": [{ "show": "1553", "tel": "1553" }, { "show": "0917 899 8727", "tel": "09178998727" }] },
+        {
+          "id": "hopeline",
+          "numbers": [
+            { "show": "0917 558 4673", "tel": "09175584673" },
+            { "show": "(02) 8804 4673", "tel": "0288044673" },
+            { "show": "2919", "tel": "2919", "network": "globe_tm" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "MY",
+      "timeZones": ["Asia/Kuala_Lumpur", "Asia/Kuching"],
+      "emergency": "999",
+      "helplines": [
+        { "id": "talian_heal", "numbers": [{ "show": "15555", "tel": "15555" }] },
+        { "id": "befrienders_kl", "numbers": [{ "show": "03-7627 2929", "tel": "0376272929" }] },
+        { "id": "miasa", "numbers": [{ "show": "1800 180 066", "tel": "1800180066" }] }
+      ]
+    }
   ]
 }
