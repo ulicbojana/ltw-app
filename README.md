@@ -186,7 +186,7 @@ After the account is created on screen 16 (not screens 17 or 18: in the brief th
 
 ### Open questions from the check-in (not decided here; raise in the shared channel)
 
-19. **"Did you get to try [step] yesterday?" on the day the step starts.** On day 1 (or the day a new step starts) she has not had the step yet. The brief lists the question as always required. Now it is always asked. **Open** (Ivana).
+19. **"Did you get to try [step] yesterday?" on the day the step starts.** On day 1 (or the day a new step starts) she has not had the step yet. The brief lists the question as always required. Now it is always asked. Screen Copy v5.1 has a "Your first check-in (day 1)", with the same question. Either there is no check-in on day 1, or day 1 needs a check-in without this question. **Open** (Ivana).
 20. **Card question after a missed day.** Brief 6.2 says both "day3 = the second check-in after that day" and (12.3) that the day-3 question must arrive on day 3. Now: the target is the step's start date + 1 (next) or + 2 (day3), asked at the first check-in on or after it, at most 2 days late. **Open** (Ivana).
 21. **Which cards are "evening and night cards"** ("last night" in question 2). The card JSON has no such field. `triedLastNightCards.cardIds` in `content/checkin-rules.json` is empty. **Open** (Ivana).
 22. **Is "What got in the way?" required after No?** Not marked; now optional. **Open** (Ivana).
