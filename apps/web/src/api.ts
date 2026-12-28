@@ -101,6 +101,15 @@ export interface Registration {
   timeZone: string;
 }
 
+type FitsLife = { minutes: number; energy: string; quietPlace: boolean | null };
+
+export interface ScoreBody {
+  chosenTopic: TopicId;
+  answers: SnapshotDraft['answers'];
+  roles: string[];
+  step?: { treatments: string[]; tried: SnapshotDraft['tried']; fitsLife: FitsLife; rejected: SnapshotDraft['rejected'] };
+}
+
 /** The Snapshot stored in her account (screen 16): answers, screens 9-11 and the sealed decision record. */
 export interface SnapshotSaveBody {
   consentTicket: string;
@@ -111,7 +120,10 @@ export interface SnapshotSaveBody {
   periods: string;
   treatments: string[];
   tried: SnapshotDraft['tried'];
-  fitsLife: { minutes: number; energy: string; quietPlace: boolean | null };
+  fitsLife: FitsLife;
+  rejected: SnapshotDraft['rejected'];
+  /** No step in this session (after 6a "Yes", brief 8.2). */
+  withoutStep?: boolean;
 }
 
 export interface SessionResponse {
@@ -151,6 +163,8 @@ export interface CheckinForm {
   dayNumber: number;
   topic: TopicName;
   cardId: string;
+  /** Card title from the server's card data; null when the card is gone from it. */
+  cardTitle: string | null;
   triedWhen: 'yesterday' | 'last_night';
   dayRating: string[];
   tried: string[];
@@ -159,7 +173,7 @@ export interface CheckinForm {
   topicOptions: string[];
   wakings: { options: string[]; reasonsFromValue: number } | null;
   reasons: string[];
-  cardQuestion: { timing: 'next' | 'day3' | 'week'; options: string[] } | null;
+  cardQuestion: { timing: 'next' | 'day3' | 'week'; options: string[]; question: string; labels: string[] | null } | null;
   otherTopics: TopicName[];
   otherTopicOptions: Partial<Record<TopicName, string[]>>;
   extras: string[];
@@ -223,7 +237,7 @@ export interface CheckinSaved {
 export interface Api {
   entry(body: { age?: number; safetyItems?: string[] }): Promise<EntryResponse>;
   checks(body: { chosenTopic: TopicId; answers: SnapshotDraft['answers'] }): Promise<ChecksResponse>;
-  score(body: { chosenTopic: TopicId; answers: SnapshotDraft['answers']; roles: string[] }): Promise<ScoreResponse>;
+  score(body: ScoreBody): Promise<ScoreResponse>;
   /** Screen 2: age check plus a signed consent ticket; nothing stored on the server. */
   consentTicket(body: { age: number; healthTextVersion: string }): Promise<ConsentTicketResponse>;
   emailLink(body: { email: string }): Promise<void>;

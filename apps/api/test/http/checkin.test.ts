@@ -17,13 +17,10 @@ import type { SnapshotPayload } from '../../src/db/vault/payloads.js';
 import { identityDb, vaultDb } from '../db/helpers.js';
 
 const base = loadContent();
-// Test cards only (the real card JSON is not in the repo yet).
+// The real cards, except that N1 asks its question on day 3 here.
 const content = {
   ...base,
-  cards: [
-    { id: 'C06', themes: ['sleep' as const], checkWhen: 'next' as const, opts: null, na: false },
-    { id: 'N1', themes: ['mood' as const], checkWhen: 'day3' as const, opts: null, na: true },
-  ],
+  cards: base.cards.map((c) => (c.id === 'N1' ? { ...c, checkWhen: 'day3' as const } : c)),
 };
 const HEALTH = content.consentVersions.accepted.health_data[0]!;
 const TERMS = content.consentVersions.accepted.terms[0]!;
@@ -91,7 +88,7 @@ async function verifyLast(email: string, ticket: string): Promise<string> {
   return res.json().accessToken as string;
 }
 
-/** Writes what the step engine and the saved Snapshot will write later. */
+/** Writes a Snapshot and a step straight to the vault, as saving on screen 16 does. */
 async function seedJourney(pid: string, opts: { topic?: 'sleep' | 'mood'; cardId?: string; day1?: string } = {}) {
   const topic = opts.topic ?? 'sleep';
   const key = await keyring.createSubject(pid);

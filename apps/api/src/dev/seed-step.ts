@@ -1,6 +1,7 @@
 /**
- * LOCAL DEVELOPMENT ONLY. Gives a signed-up account a test step and day 1, so the check-in
- * (screen 19) can be tried before the step engine exists (brief 5).
+ * LOCAL DEVELOPMENT ONLY. Gives a signed-up account a test step with day 1 in the past, so the
+ * check-in (screen 19) can be tried on a later day without waiting. Saving on screen 16 already
+ * stores the real first step (brief 5); this replaces it.
  *
  *   npm run dev:seed-step -w @ltw/api -- --email you@example.com [--topic sleep] [--days-ago 1]
  *

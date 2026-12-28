@@ -8,7 +8,6 @@ import type { IdentityDatabase } from './db/identity/schema.js';
 import type { VaultDatabase } from './db/vault/schema.js';
 import { localVaultKeysFromEnv } from './db/vault/env.js';
 import { VaultKeyring } from './db/vault/keyring.js';
-import { loadContent, loadDevCards } from './http/content.js';
 
 const env = process.env;
 const production = env.NODE_ENV === 'production';
@@ -65,20 +64,9 @@ function vaultFromEnv() {
   return { vault: db, keyring: new VaultKeyring(db, provider) };
 }
 
-/** Content; outside production, stand-in cards until content/cards.json exists. */
-function contentFromEnv() {
-  const content = loadContent();
-  if (content.cards.length === 0 && !production) {
-    console.warn('[ltw] content/cards.json is missing: using the development card fixture (infra/dev/cards.fixture.json).');
-    return { ...content, cards: loadDevCards() };
-  }
-  return content;
-}
-
 const auth = authFromEnv();
 const vault = auth ? vaultFromEnv() : undefined;
 const app = await buildServer({
-  content: contentFromEnv(),
   trustProxy: env.TRUST_PROXY === 'true',
   ...(rateLimitPerMinute !== undefined ? { rateLimitPerMinute } : {}),
   ...(auth ? { auth, push: pushFromEnv() } : {}),

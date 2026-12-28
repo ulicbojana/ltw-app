@@ -1,5 +1,5 @@
 {
-  "_source": "Screen Copy v5.1 (screens 19-21), word for word. Do not edit wording here; flag problems instead. Strings marked [PLACEHOLDER], and pattern.phrase.mood.work (brief 6.4), have no text in Screen Copy v5.1. Safety texts (warnings, 6a, screen 21) also need sign-off from the safety reviewer and Ivana. Card titles belong to the Recommendation Library v7.",
+  "_source": "Screen Copy v5.1 (screens 19-21), word for word. Do not edit wording here; flag problems instead. Strings marked [PLACEHOLDER], and pattern.phrase.mood.work (brief 6.4), have no text in Screen Copy v5.1. Safety texts (warnings, 6a, screen 21) also need sign-off from the safety reviewer and Ivana. Card titles, card questions and their answers come from content/cards.json.",
   "title": "Today's check-in",
   "titleFirst": "Your first check-in",
   "save": "Done",
@@ -131,13 +131,7 @@
     }
   },
   "cardQuestion": {
-    "question": "[PLACEHOLDER] How did {step} go?",
-    "options": {
-      "easier": "Easier",
-      "same": "Same",
-      "harder": "Harder",
-      "didnt_happen": "It didn't happen"
-    }
+    "options": { "easier": "Easier", "same": "Same", "harder": "Harder", "didnt_happen": "It didn't happen" }
   },
   "anythingElse": {
     "question": "Anything else today?",
@@ -213,11 +207,6 @@
     "done": "Done"
   },
   "cards": {
-    "C05": "Wake up at the same time",
-    "C06": "Breathe slowly",
-    "N1": "Come back to the moment",
-    "N5": "Planned short breaks",
-    "C17": "Three gentle stretches",
     "unknown": "[PLACEHOLDER] your step"
   }
 }

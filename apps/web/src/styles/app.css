@@ -323,3 +323,34 @@ button {
   color: var(--color-text);
   cursor: pointer;
 }
+
+/* The step card on the result (screen 12). */
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+
+.card__facts dt {
+  font-weight: 600;
+}
+
+.card__facts dd {
+  margin: 0 0 var(--space-2);
+}
+
+.card__note {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+}
+
+.card summary {
+  min-height: var(--tap-min);
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+
+.step .link-button {
+  display: block;
+}

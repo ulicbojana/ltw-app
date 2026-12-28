@@ -1,7 +1,7 @@
 /**
  * Screen 12, result. Safety comes first (CLAUDE.md rule 5): the doctor warning and the
  * Support link are drawn before the pattern. Progress in words only, never numbers.
- * The step card, screen 13 and saving (16) come with the step engine and accounts.
+ * The step under it is in step.tsx.
  */
 import { t } from '../copy.js';
 import type { ScoreResponse, SnapshotDraft } from '../types.js';
@@ -76,7 +76,6 @@ export function Result({
         </section>
       )}
 
-      <p class="muted">{t('result.nextNote')}</p>
     </>
   );
 }

@@ -18,7 +18,7 @@ export const matrix = parseReasonMatrix(matrixJson);
 export const safety = parseCheckinSafetyRules(safetyJson, rules, matrix);
 
 /** Test card only (not real card data). */
-export const card = (over: Partial<CardMeta> = {}): CardMeta => ({ id: 'C06', themes: ['sleep'], checkWhen: 'next', opts: null, na: false, ...over });
+export const card = (over: Partial<CardMeta> = {}): CardMeta => ({ id: 'C06', title: 'Breathe slowly', check: 'Test question?', themes: ['sleep'], checkWhen: 'next', opts: null, na: false, ...over });
 
 export const step = (over: Partial<StepContext> = {}): StepContext => ({
   cardId: 'C06',

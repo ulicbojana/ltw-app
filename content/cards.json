@@ -1,0 +1,1108 @@
+[
+ {
+  "id": "C01",
+  "title": "Wind-down",
+  "themes": [
+   "sleep"
+  ],
+  "fam": "Wind-down",
+  "min": 30,
+  "burden": 2,
+  "signals": [
+   "s1"
+  ],
+  "when": "Tonight, 30 minutes before bed",
+  "need": "Nothing",
+  "steps": [
+   "Set an alarm for 30 minutes before you plan to sleep.",
+   "When it rings, dim the lights and put your phone in another room.",
+   "Do one calm thing: take a shower, read a paper book, or stretch gently."
+  ],
+  "lighter": "Ten minutes before bed: dim the lights and put your phone in another room.",
+  "next": "Do the 30 minutes on 5 nights, including one weekend night.",
+  "whenNot": "If you care for someone in the evening, choose a shorter step.",
+  "whyShort": "A calm routine tells your body the day is over.",
+  "how": "A calm routine each night tells your body the day is over. Relaxing before bed is part of recommended non-drug approaches to sleep.",
+  "notice": "Tonight, notice how falling asleep goes.",
+  "checkWhen": "next",
+  "check": "Last night, was falling asleep easier, the same, or harder?",
+  "medNote": true,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "C02",
+  "title": "Empty your head",
+  "themes": [
+   "sleep",
+   "mood"
+  ],
+  "fam": "Wind-down",
+  "min": 5,
+  "burden": 1,
+  "signals": [
+   "s1",
+   "m2"
+  ],
+  "when": "Tonight, before bed",
+  "need": "Paper and a pen",
+  "steps": [
+   "Five minutes before bed, write down your to-dos for tomorrow.",
+   "Write down anything else that is on your mind.",
+   "Close the notebook. It's on paper now, so you can let it go."
+  ],
+  "lighter": "Write down just three things on your mind, then close the notebook.",
+  "next": "Next to each worry, write one small thing you could do.",
+  "whenNot": "If writing makes your worries feel bigger, stop. Breathe out slowly a few times instead.",
+  "whyShort": "Writing worries down helps quiet your mind.",
+  "how": "Getting worries out of your head and onto paper can quiet your mind. In one study, people who wrote a to-do list before bed fell asleep faster.",
+  "notice": "Tonight, notice how busy your mind feels at bedtime.",
+  "checkWhen": "next",
+  "check": "Last night at bedtime, was your mind quieter, the same, or busier?",
+  "opts": [
+   "Quieter",
+   "Same",
+   "Busier"
+  ],
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "C03",
+  "na": true,
+  "title": "Park the thought",
+  "themes": [
+   "sleep"
+  ],
+  "fam": "Night waking",
+  "min": 5,
+  "burden": 1,
+  "signals": [
+   "s2",
+   "s1"
+  ],
+  "when": "Tonight, if a thought wakes you",
+  "need": "Nothing",
+  "steps": [
+   "Notice the thought. For example: “I didn't finish the report.”",
+   "Say to yourself, silently: “Not now. I'll think about this tomorrow morning.”",
+   "Breathe slowly and let your body feel heavy."
+  ],
+  "extra": [
+   [
+    "Tomorrow morning",
+    "At a set time, for example 9 am, give the thought 10 minutes. Ask yourself: what's one small thing I can do?"
+   ]
+  ],
+  "lighter": "Just say silently: “Not now. Tomorrow.”",
+  "next": "Choose a set time every day for your worries, up to 30 minutes.",
+  "whenNot": "If you're still awake after a while, get up and go to another room. Come back to bed when your eyes feel heavy.",
+  "whyShort": "Putting a worry off until morning can help you sleep.",
+  "how": "Saving a worry for a set time has been shown to reduce worry. It also helps sleep. It works better than fighting it at 3 am.",
+  "notice": "Tonight, notice how quickly you get back to sleep.",
+  "checkWhen": "next",
+  "check": "Last night, was getting back to sleep easier, the same, or harder?",
+  "medNote": false,
+  "quiet": false
+ },
+ {
+  "id": "C04",
+  "na": true,
+  "title": "Get up",
+  "themes": [
+   "sleep"
+  ],
+  "fam": "Night waking",
+  "min": 5,
+  "burden": 2,
+  "quiet": true,
+  "signals": [
+   "s2",
+   "s1"
+  ],
+  "when": "Tonight, if you can't fall asleep",
+  "need": "A dim, quiet place outside your bedroom",
+  "steps": [
+   "If you've been awake for a while, get out of bed. That's about 20 minutes, but don't check the clock.",
+   "Go to another room with dim light. Do something calm and a bit boring, like folding laundry or looking through a magazine. No phone, no TV.",
+   "Go back to bed only when your eyes feel heavy. If you're still awake, do it again."
+  ],
+  "lighter": null,
+  "next": "Do it every night it happens, for a week.",
+  "whenNot": "If getting up in the dark isn't safe for you, choose another step. Do the same if there's no quiet place to go.",
+  "whyShort": "Your bed stays a place for sleep, not for lying awake.",
+  "how": "Getting up keeps your bed linked with sleep, not with lying awake. It's one of the most recommended non-drug steps for sleep.",
+  "notice": "Tonight, notice how you fall asleep when you go back to bed.",
+  "checkWhen": "next",
+  "check": "Last night, if you got up, was falling back asleep easier, the same, or harder?",
+  "medNote": true
+ },
+ {
+  "id": "C05",
+  "title": "Wake up at the same time",
+  "themes": [
+   "sleep",
+   "focus"
+  ],
+  "fam": "Rhythm",
+  "min": 1,
+  "burden": 2,
+  "signals": [
+   "s4",
+   "s2"
+  ],
+  "when": "Starting tomorrow morning",
+  "need": "An alarm",
+  "steps": [
+   "Choose a wake-up time you can keep on weekdays.",
+   "Set an alarm and get up at that time, even after a bad night.",
+   "Keep it up for 7 days. Don't stay in bed late to catch up."
+  ],
+  "lighter": "Get up at the same time on three weekdays this week.",
+  "next": "Keep the same time on weekends too, or no more than an hour later.",
+  "whenNot": "If you work night shifts or care for someone at night, choose another step. If you feel very sleepy while driving, talk to your doctor.",
+  "whyShort": "A steady wake-up time sets your body clock.",
+  "how": "A steady wake-up time sets your body clock. Then you feel sleepy at the right time at night.",
+  "notice": "This week, notice when you start to feel sleepy in the evening.",
+  "checkWhen": "day3",
+  "check": "These last few days, was falling asleep easier, the same, or harder?",
+  "medNote": true,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "C06",
+  "title": "Breathe slowly",
+  "themes": [
+   "sleep",
+   "mood"
+  ],
+  "fam": "Wind-down",
+  "min": 5,
+  "burden": 1,
+  "signals": [
+   "s1",
+   "m2"
+  ],
+  "when": "Tonight, in bed",
+  "need": "Nothing",
+  "steps": [
+   "Lie on your back or sit comfortably.",
+   "Breathe in through your nose while you slowly count to 4.",
+   "Breathe out while you slowly count to 6. Keep going for about 5 minutes."
+  ],
+  "lighter": "Take five slow breaths. Make each breath out a little longer than the breath in.",
+  "next": "Do it twice a day: before bed and once in the afternoon.",
+  "whenNot": "If focusing on your breath makes you more anxious, stop. Just let your body feel heavy instead.",
+  "whyShort": "A longer breath out helps your body relax.",
+  "how": "Slow breathing with a longer breath out helps your body move into rest.",
+  "notice": "Tonight, notice how calm you feel as you go to sleep.",
+  "checkWhen": "next",
+  "check": "Last night, did you feel calmer going to sleep, the same, or more restless?",
+  "opts": [
+   "Calmer",
+   "Same",
+   "More restless"
+  ],
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "C07",
+  "title": "Relax your body",
+  "themes": [
+   "sleep",
+   "body"
+  ],
+  "fam": "Wind-down",
+  "min": 10,
+  "burden": 1,
+  "signals": [
+   "s1",
+   "b2"
+  ],
+  "when": "Tonight, in bed",
+  "need": "Nothing",
+  "steps": [
+   "Lie on your back and close your eyes.",
+   "Think about your toes. Notice how they feel, then let them go loose. Say silently: “Toes, soft.”",
+   "Move up slowly, a few breaths each: feet, legs, belly, hands, arms, shoulders, jaw, face. It's fine if you fall asleep halfway."
+  ],
+  "lighter": "Only three places: feet, shoulders and jaw. Let each one go loose.",
+  "next": "Do it when you wake at night too.",
+  "whenNot": "If lying still makes you more restless, get up for a while. Come back to bed when your eyes feel heavy.",
+  "whyShort": "Relaxing one body part at a time helps you sleep.",
+  "how": "Relaxing the body part by part is a recommended relaxation technique for sleep.",
+  "notice": "Tonight, notice how quickly your body settles.",
+  "checkWhen": "next",
+  "check": "Last night, was it easier, the same, or harder for your body to settle?",
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "C08",
+  "na": true,
+  "title": "A cooler night",
+  "themes": [
+   "sleep",
+   "body"
+  ],
+  "fam": "Sleep space",
+  "min": 10,
+  "burden": 1,
+  "signals": [
+   "s3",
+   "b1"
+  ],
+  "when": "Tonight, before bed",
+  "need": "A light blanket, a glass of water, a fan if you have one",
+  "steps": [
+   "Put a lighter blanket on the bed, one you can push off.",
+   "Put a glass of water by the bed. Sip it if you wake up hot.",
+   "Open a window or turn on a fan, if it's safe. Wear light cotton nightwear."
+  ],
+  "lighter": "Make one change tonight: a lighter blanket you can push off.",
+  "next": "Set up your room the same way every night for a week.",
+  "whenNot": "If a cooler room bothers your partner, use lighter layers on your side only.",
+  "whyShort": "A cooler room makes it easier to fall back asleep.",
+  "how": "A cooler room makes it easier to fall back asleep when you wake up hot.",
+  "notice": "Tonight, if you wake up hot, notice how quickly you fall back asleep.",
+  "checkWhen": "next",
+  "check": "Last night, after waking up hot, was sleep easier, the same, or harder?",
+  "medNote": false,
+  "quiet": false
+ },
+ {
+  "id": "C10",
+  "title": "An earlier last coffee",
+  "themes": [
+   "sleep"
+  ],
+  "fam": "Rhythm",
+  "min": 1,
+  "burden": 2,
+  "signals": [
+   "s1"
+  ],
+  "when": "Starting today",
+  "need": "Nothing",
+  "steps": [
+   "Have your last coffee or tea with caffeine by 2 pm.",
+   "After 2 pm, switch to water, herbal tea or decaf.",
+   "Keep it up for 5 days."
+  ],
+  "lighter": "Swap just your evening cup for one without caffeine.",
+  "next": "Keep it up for two weeks.",
+  "whenNot": "If you get headaches when you cut down, cut down slowly.",
+  "whyShort": "Caffeine stays in your body for hours.",
+  "how": "Caffeine stays in your body for hours. An earlier last cup can make falling asleep easier.",
+  "notice": "This week, notice how falling asleep goes.",
+  "checkWhen": "day3",
+  "check": "These last few days, was falling asleep easier, the same, or harder?",
+  "medNote": true,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "C18",
+  "title": "A short walk",
+  "themes": [
+   "sleep",
+   "body",
+   "focus"
+  ],
+  "fam": "Movement",
+  "min": 10,
+  "burden": 1,
+  "signals": [
+   "s4",
+   "b2",
+   "f2"
+  ],
+  "when": "Today, in daylight if you can",
+  "need": "Comfortable shoes",
+  "steps": [
+   "Go for an easy 10-minute walk.",
+   "Walk outside in daylight if you can.",
+   "Walk at any pace that feels comfortable."
+  ],
+  "lighter": "Walk for 5 minutes, even just around the block or your building.",
+  "next": "Walk for 10 minutes on most days.",
+  "whenNot": "If walking causes pain or you feel unwell, skip it and talk to your doctor.",
+  "whyShort": "Moving helps sleep, mood and thinking.",
+  "how": "Regular movement helps sleep, mood and thinking. Any amount is better than none.",
+  "notice": "Today, notice your energy after the walk.",
+  "checkWhen": "next",
+  "check": "Yesterday, after your walk, did you have more energy, the same, or less?",
+  "opts": [
+   "More",
+   "Same",
+   "Less"
+  ],
+  "medNote": true,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "N8",
+  "na": true,
+  "title": "Give the bad dream a new ending",
+  "themes": [
+   "sleep"
+  ],
+  "fam": "Dreams",
+  "min": 10,
+  "burden": 2,
+  "signals": [],
+  "when": "Tomorrow, when you feel calm",
+  "need": "Paper and a pen by the bed",
+  "steps": [
+   "If a bad dream wakes you, write two or three words about it. Then settle back to sleep.",
+   "Next day, when you feel calm, write the dream down. Then change the story: the ending, the place, or what you do. For example: “I'm being chased” becomes “I turn around, and the street is sunny and empty.”",
+   "Once a day, close your eyes and play the new story like a short film. A few minutes is enough."
+  ],
+  "lighter": "Write just a new ending, in one sentence. Read it once during the day.",
+  "next": "Go through the new story twice a day.",
+  "whenNot": "Are the dreams about something frightening that really happened? Then talk to your doctor instead.",
+  "whyShort": "A new story can make a bad dream less upsetting.",
+  "how": "Rewriting and picturing a new story is recommended for bad dreams that keep coming back.",
+  "notice": "This week, notice how upsetting your dreams feel.",
+  "checkWhen": "next",
+  "check": "Last night, were your dreams less upsetting, the same, or more upsetting?",
+  "opts": [
+   "Less",
+   "Same",
+   "More"
+  ],
+  "medNote": false,
+  "quiet": false
+ },
+ {
+  "id": "N9",
+  "title": "Tense and release",
+  "themes": [
+   "sleep",
+   "mood"
+  ],
+  "fam": "Wind-down",
+  "min": 5,
+  "burden": 1,
+  "signals": [
+   "m2"
+  ],
+  "when": "Tonight, when you can't settle",
+  "need": "Nothing",
+  "steps": [
+   "Squeeze your feet tight for 5 seconds, then let go.",
+   "Do the same with your legs, belly, hands, shoulders and face.",
+   "Notice how different tight and loose feel."
+  ],
+  "lighter": "Just your hands and shoulders: squeeze, then let go.",
+  "next": "Do it every night before sleep, not only when you wake.",
+  "whenNot": "If squeezing any muscle hurts, skip that part.",
+  "whyShort": "Squeezing and letting go helps your body release tension.",
+  "how": "Tensing and then relaxing your muscles helps your body let go of tension.",
+  "notice": "Tonight, notice how quickly you settle.",
+  "checkWhen": "next",
+  "check": "Last night, was settling down easier, the same, or harder?",
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "N13",
+  "title": "Protect your sleep space",
+  "themes": [
+   "sleep"
+  ],
+  "fam": "Sleep space",
+  "min": 10,
+  "burden": 1,
+  "signals": [],
+  "when": "Tonight",
+  "need": "Earplugs, an eye mask or a fan",
+  "steps": [
+   "Pick the one thing that wakes you most: noise, light, or someone moving.",
+   "Choose one fix: earplugs, an eye mask, or a fan for steady sound. Or agree on a quiet time at home.",
+   "Use it for 5 nights."
+  ],
+  "lighter": "Try one fix tonight: earplugs or an eye mask.",
+  "next": "Add a second fix for the next thing that wakes you.",
+  "whenNot": "Do people say you snore loudly or stop breathing in your sleep? Talk to your doctor.",
+  "whyShort": "A dark, quiet room helps you stay asleep.",
+  "how": "A dark, quiet, comfortable room is part of every recommended sleep plan.",
+  "notice": "These nights, notice how often you wake up.",
+  "checkWhen": "day3",
+  "check": "These last few nights, did you wake up less often, the same, or more often?",
+  "opts": [
+   "Less",
+   "Same",
+   "More"
+  ],
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "N10",
+  "title": "An earlier last drink",
+  "themes": [
+   "body",
+   "sleep"
+  ],
+  "fam": "Bladder",
+  "min": 1,
+  "burden": 1,
+  "signals": [],
+  "when": "Starting this evening",
+  "need": "Nothing",
+  "steps": [
+   "Drink as usual during the day.",
+   "Have your last big drink about 2 hours before bed. After that, only sips.",
+   "Skip coffee, tea and alcohol in the evening."
+  ],
+  "lighter": "Have your last big drink by 7 pm. After that, only sips.",
+  "next": "Also go to the toilet at set times during the day.",
+  "whenNot": "Don't drink less in total. If you wake to pass urine twice or more most nights, talk to your doctor. Do the same if it burns or hurts.",
+  "whyShort": "Drinking earlier can mean fewer night trips to the toilet.",
+  "how": "Drinking earlier can mean fewer night trips to the toilet. So can skipping caffeine and alcohol at night.",
+  "notice": "Tonight, notice how often you wake up to go.",
+  "checkWhen": "next",
+  "check": "Last night, did you wake up to go less often, the same, or more often?",
+  "opts": [
+   "Less",
+   "Same",
+   "More"
+  ],
+  "medNote": true,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "N11",
+  "title": "Squeeze and lift",
+  "themes": [
+   "body"
+  ],
+  "fam": "Bladder",
+  "min": 5,
+  "burden": 1,
+  "signals": [],
+  "when": "Today: morning, afternoon and evening",
+  "need": "Nothing. Nobody can tell you're doing it",
+  "steps": [
+   "Sit or lie down. Squeeze and lift the muscles you use to stop passing urine and wind. These are also called Kegel exercises.",
+   "Hold while you slowly count to 5. Then let go fully and rest for a count of 5.",
+   "Do this 10 times. Repeat in the afternoon and the evening."
+  ],
+  "extra": [
+   [
+    "You're doing it right if",
+    "Your tummy, bottom and thighs stay relaxed. You keep breathing normally."
+   ]
+  ],
+  "lighter": "Do 10 squeezes, once a day.",
+  "next": "Hold each squeeze while you slowly count to 8.",
+  "whenNot": "Don't practise while you're passing urine. If it hurts, or leaks affect your daily life, talk to your doctor. You can also ask for a pelvic health physiotherapist.",
+  "whyShort": "Stronger pelvic floor muscles can mean fewer leaks.",
+  "how": "Pelvic floor training is a recommended first step for leaks and sudden needs to go.",
+  "notice": "This week, notice how often you leak or need to rush.",
+  "checkWhen": "week",
+  "check": "This week, were leaks or sudden needs to go fewer, the same, or more?",
+  "opts": [
+   "Fewer",
+   "Same",
+   "More"
+  ],
+  "medNote": true,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "N12",
+  "title": "Go at set times",
+  "themes": [
+   "body"
+  ],
+  "fam": "Bladder",
+  "min": 1,
+  "burden": 1,
+  "signals": [],
+  "when": "Starting tomorrow morning",
+  "need": "Reminders on your phone",
+  "steps": [
+   "Pick set times for the day, like 9 am, 12, 3 pm and 6 pm.",
+   "At each time, go to the toilet to pass urine. Go even if you don't feel a strong need.",
+   "Keep it up for a week."
+  ],
+  "lighter": "Set times for the afternoon only: 12, 3 pm and 6 pm.",
+  "next": "If it feels easy, add 15 minutes between your times.",
+  "whenNot": "If you feel you can't wait at all, or it hurts, talk to your doctor.",
+  "whyShort": "Going at set times can help your bladder learn to wait.",
+  "how": "Going at set times can help your bladder learn to hold more and wait longer.",
+  "notice": "These days, notice how often you feel you must rush.",
+  "checkWhen": "day3",
+  "check": "These last few days, did you rush to the toilet less, the same, or more?",
+  "opts": [
+   "Less",
+   "Same",
+   "More"
+  ],
+  "medNote": true,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "N1",
+  "na": true,
+  "title": "Come back to the moment",
+  "themes": [
+   "mood"
+  ],
+  "fam": "Thoughts and feelings",
+  "min": 3,
+  "burden": 1,
+  "signals": [
+   "m2",
+   "m1"
+  ],
+  "when": "The next time worry suddenly takes over",
+  "need": "Nothing",
+  "steps": [
+   "Say to yourself what's happening: “I'm feeling anxious right now.”",
+   "Press both feet into the floor. Sit up straight and feel the chair under you.",
+   "Look around. Silently name three things you see and two you hear. Then carry on."
+  ],
+  "lighter": "Press your feet into the floor and breathe out slowly once.",
+  "next": "Do it at a set time every day, not only when it's hard.",
+  "whenNot": "If you feel unsafe or in crisis, use the support numbers instead.",
+  "whyShort": "Noticing your body and surroundings brings you back to now.",
+  "how": "Noticing your body and what's around you brings you back to the present. It's a core skill in well-known stress programmes.",
+  "notice": "Today, notice how you feel a minute after you try it.",
+  "checkWhen": "next",
+  "check": "Yesterday, when worry hit, did you feel steadier afterwards, the same, or worse?",
+  "opts": [
+   "Steadier",
+   "Same",
+   "Worse"
+  ],
+  "medNote": false,
+  "quiet": false
+ },
+ {
+  "id": "N2",
+  "na": true,
+  "title": "Name the thought",
+  "themes": [
+   "mood",
+   "focus"
+  ],
+  "fam": "Thoughts and feelings",
+  "min": 2,
+  "burden": 1,
+  "signals": [
+   "m2",
+   "f4"
+  ],
+  "when": "The next time a thought keeps coming back",
+  "need": "Nothing",
+  "steps": [
+   "Notice the thought that keeps coming back, in your own words.",
+   "Say it again, but start with: “I'm having the thought that…” For example: “I'm having the thought that I'm losing it.” You're naming it as a thought, not a fact.",
+   "Turn back to what's in front of you: the person, the task, the road."
+  ],
+  "lighter": "When it comes back, just say: “There's that thought again.”",
+  "next": "Notice which thoughts come back most, and name each one.",
+  "whenNot": "If a thought is about harming yourself, use the support numbers now.",
+  "whyShort": "Naming a thought puts a little distance between you and it.",
+  "how": "Calling a thought a thought, not a fact, puts some distance between you and it. Then it pulls on you less.",
+  "notice": "Today, notice how strong the thought feels after you name it.",
+  "checkWhen": "next",
+  "check": "Yesterday, did that thought have less hold on you, the same, or more?",
+  "opts": [
+   "Less",
+   "Same",
+   "More"
+  ],
+  "medNote": false,
+  "quiet": false
+ },
+ {
+  "id": "N16",
+  "title": "Let a hard feeling be there",
+  "themes": [
+   "mood"
+  ],
+  "fam": "Thoughts and feelings",
+  "min": 2,
+  "burden": 1,
+  "signals": [
+   "m3",
+   "m2"
+  ],
+  "when": "The next time a wave like that comes",
+  "need": "Nothing",
+  "steps": [
+   "Name the feeling: “This is sadness” or “This is irritation.”",
+   "Notice where you feel it in your body. For example: a tight chest, a lump in your throat, a heavy stomach.",
+   "Breathe out slowly a few times. Let the feeling stay for a minute, without pushing it away. Then carry on with your day."
+  ],
+  "lighter": "Name the feeling and breathe out slowly once.",
+  "next": "Try it once a day with any feeling, not only hard ones.",
+  "whenNot": "Is a feeling too much on most days? Use the support numbers or talk to your doctor.",
+  "whyShort": "Letting a feeling be there can help it pass.",
+  "how": "Making room for a feeling, instead of fighting it, can help it pass more easily.",
+  "notice": "Today, notice how long the feeling stays.",
+  "checkWhen": "next",
+  "check": "Yesterday, was it easier, the same, or harder for the feeling to pass?",
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "N3",
+  "title": "Ten minutes for something you love",
+  "themes": [
+   "mood"
+  ],
+  "fam": "What matters",
+  "min": 10,
+  "burden": 2,
+  "signals": [
+   "m3",
+   "m4"
+  ],
+  "when": "Today",
+  "need": "Nothing",
+  "steps": [
+   "Choose one small thing you used to enjoy, or that matters to you. For example: a song you love, calling a friend, tea outside, or a book.",
+   "Decide when you'll do it today, for 10 minutes.",
+   "Do it, even if you don't feel like it. You don't need to feel like it to start."
+  ],
+  "lighter": null,
+  "next": "Do two small things this week.",
+  "whenNot": "Have you felt low most days for two weeks or more? Talk to your doctor too.",
+  "whyShort": "Small things you enjoy can lift your mood over time.",
+  "how": "Doing small things you care about can lift your mood over time. It works even before you feel like it.",
+  "notice": "Today, notice how you feel after those 10 minutes.",
+  "checkWhen": "next",
+  "check": "Yesterday, did your day feel a little more like yours, the same, or less?",
+  "opts": [
+   "More",
+   "Same",
+   "Less"
+  ],
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "N4",
+  "title": "Talk to yourself like a friend",
+  "themes": [
+   "mood",
+   "focus"
+  ],
+  "fam": "What matters",
+  "min": 3,
+  "burden": 1,
+  "signals": [
+   "f4",
+   "m4"
+  ],
+  "when": "The next time you hear that voice",
+  "need": "Nothing",
+  "steps": [
+   "Catch the harsh thought. For example: “I'm so useless.”",
+   "Ask yourself: “What would I say to a good friend who felt this?”",
+   "Say that to yourself, silently or on paper. For example: “You're doing a lot, and you're tired. That's okay.”"
+  ],
+  "lighter": "Catch one harsh thought today and change one word: “useless” becomes “tired”.",
+  "next": "Each evening, write one kind sentence to yourself.",
+  "whenNot": "Do harsh thoughts about yourself come most days? Talk to your doctor or use the support numbers.",
+  "whyShort": "Talking to yourself like a friend can ease stress.",
+  "how": "Talking to yourself as you would to a friend can ease stress and low mood.",
+  "notice": "Today, notice how you talk to yourself.",
+  "checkWhen": "next",
+  "check": "Yesterday, were you gentler with yourself, the same, or harder on yourself?",
+  "opts": [
+   "Gentler",
+   "Same",
+   "Harder"
+  ],
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "N14",
+  "title": "Tackle one problem",
+  "themes": [
+   "mood",
+   "focus"
+  ],
+  "fam": "Load and support",
+  "min": 10,
+  "burden": 2,
+  "signals": [
+   "f2",
+   "m1"
+  ],
+  "when": "Today, in 10 quiet minutes",
+  "need": "Paper and a pen",
+  "steps": [
+   "Write down the problem that weighs on you most.",
+   "Write 3 things you could do about it, even small or imperfect ones.",
+   "Pick one. Decide the first step and when you'll do it."
+  ],
+  "lighter": "Write down the problem and just one first step.",
+  "next": "Do the same for a second problem.",
+  "whenNot": "Is the problem about your safety at home? Talk to someone you trust or a support service.",
+  "whyShort": "Small steps make a problem feel easier to handle.",
+  "how": "Breaking a problem into small steps makes it feel easier to handle.",
+  "notice": "Today, notice how the problem feels after you write it down.",
+  "checkWhen": "next",
+  "check": "Yesterday, did the problem feel easier to handle, the same, or harder?",
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "C14",
+  "title": "A bridge between day and home",
+  "themes": [
+   "mood"
+  ],
+  "fam": "Load and support",
+  "min": 10,
+  "burden": 1,
+  "signals": [
+   "m1",
+   "m2"
+  ],
+  "when": "Today, before you walk in the door",
+  "need": "Nothing",
+  "steps": [
+   "Before you go home, take 10 minutes just for you.",
+   "Take a short walk, play one song in the car, or sit quietly.",
+   "Then go in."
+  ],
+  "lighter": "Take two minutes in the car or on the stairs before you go in.",
+  "next": "Make it a daily habit after work.",
+  "whenNot": "If you go straight into caring for someone, take the 10 minutes later, before dinner.",
+  "whyShort": "A short pause keeps the day's stress from following you home.",
+  "how": "A short pause between work and home can keep the day's stress out.",
+  "notice": "Today, notice how you feel when you walk in.",
+  "checkWhen": "next",
+  "check": "Yesterday at home, did you feel less on edge, the same, or more?",
+  "opts": [
+   "Less",
+   "Same",
+   "More"
+  ],
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "C19",
+  "title": "Say it to one person",
+  "themes": [
+   "mood"
+  ],
+  "fam": "Load and support",
+  "min": 10,
+  "burden": 2,
+  "signals": [
+   "m3",
+   "m4"
+  ],
+  "when": "This week",
+  "need": "Nothing",
+  "steps": [
+   "Choose one person you trust.",
+   "Tell them how this week has really been, in one or two sentences.",
+   "You don't need advice. You just need to be heard."
+  ],
+  "lighter": "Send one honest message: “This week has been hard.”",
+  "next": "Ask them to check in with you again next week.",
+  "whenNot": "If you're struggling to stay safe, use the support numbers instead.",
+  "whyShort": "Being heard by someone close helps with stress.",
+  "how": "Being heard by someone close is one of the best ways to ease stress.",
+  "notice": "This week, notice how you feel after you talk.",
+  "checkWhen": "day3",
+  "check": "These last few days, did you feel less alone with it, the same, or more?",
+  "opts": [
+   "Less",
+   "Same",
+   "More"
+  ],
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "C12",
+  "title": "Ask for one thing",
+  "themes": [
+   "mood",
+   "sleep"
+  ],
+  "fam": "Load and support",
+  "min": 5,
+  "burden": 2,
+  "signals": [
+   "s4",
+   "m1"
+  ],
+  "when": "Today, before 8 pm",
+  "need": "Nothing",
+  "steps": [
+   "Choose one thing someone at home could do for you tonight.",
+   "Ask: “Could you make dinner tonight? I really need an early night.” Other ideas: the dishes, the school run, putting the kids to bed.",
+   "Ask before 8 pm."
+  ],
+  "lighter": "Ask for one small thing, by message.",
+  "next": "Agree on one thing they do for you every week.",
+  "whenNot": "If asking could lead to conflict, skip it. If you don't feel safe at home, talk to someone you trust.",
+  "whyShort": "Sharing the load frees up time and energy to rest.",
+  "how": "Sharing the load, even a little, frees up time and energy to rest.",
+  "notice": "Tomorrow, notice how much energy you have.",
+  "checkWhen": "day3",
+  "check": "Yesterday, did the day feel easier to manage, the same, or harder?",
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "N17",
+  "title": "Give your worries an appointment",
+  "themes": [
+   "focus",
+   "mood"
+  ],
+  "fam": "Thoughts and feelings",
+  "min": 30,
+  "burden": 2,
+  "signals": [
+   "m2",
+   "f2"
+  ],
+  "when": "Today: choose a time, not close to bedtime",
+  "need": "Your phone's notes",
+  "steps": [
+   "Choose your worry time each day, for example 5 pm, for up to 30 minutes.",
+   "When a worry comes at another time, write one line in your phone's notes. Tell yourself: “Not now. At 5.”",
+   "At 5, read your list. For each worry, write one small next step, or “nothing I can do”. When time is up, stop."
+  ],
+  "lighter": "Take 10 minutes at 5 pm for whatever is on your list.",
+  "next": "Keep the same time every day for two weeks.",
+  "whenNot": "Have worries filled most of your days for two weeks or more? Talk to your doctor.",
+  "whyShort": "Saving worries for later has been shown to reduce worry.",
+  "how": "Saving worries for a set time has been shown to reduce worry. You don't carry them all day.",
+  "notice": "These days, notice how much of your day worry takes up.",
+  "checkWhen": "day3",
+  "check": "These last few days, did worry fill less of your day, the same, or more?",
+  "opts": [
+   "Less",
+   "Same",
+   "More"
+  ],
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "N5",
+  "title": "Planned short breaks",
+  "themes": [
+   "focus"
+  ],
+  "fam": "Focus",
+  "min": 5,
+  "burden": 1,
+  "signals": [
+   "f2",
+   "f1",
+   "f3"
+  ],
+  "when": "Today, at work or at home",
+  "need": "A timer",
+  "steps": [
+   "Work in blocks of about an hour. Set a timer.",
+   "When it rings, take 5 minutes away from the screen. Stand, stretch, drink water.",
+   "Then start again with one task."
+  ],
+  "lighter": "Take one real break before lunch and one after.",
+  "next": "Plan your blocks at the start of the day.",
+  "whenNot": "",
+  "whyShort": "Short breaks help you focus, especially on tired days.",
+  "how": "Regular short breaks help focus, especially on tired days.",
+  "notice": "Today, notice how easy it is to focus after a break.",
+  "checkWhen": "next",
+  "check": "Yesterday, was it easier to focus, the same, or harder?",
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "C11",
+  "title": "Take one thing off",
+  "themes": [
+   "focus",
+   "mood"
+  ],
+  "fam": "Load and support",
+  "min": 5,
+  "burden": 1,
+  "signals": [
+   "f2",
+   "s4"
+  ],
+  "when": "Tonight, before bed",
+  "need": "Nothing",
+  "steps": [
+   "Look at tomorrow. Pick one thing that can wait, or that someone else could do. For example: a call that isn't urgent, the ironing, the school run.",
+   "Decide now: drop it, move it to another day, or hand it over.",
+   "If someone else will do it, tell them tonight or early tomorrow: “Could you do the school run tomorrow? I really need the time.”"
+  ],
+  "extra": [
+   [
+    "Then",
+    "Use the time you saved for a 10-minute break, just for you."
+   ]
+  ],
+  "lighter": "Just pick the one thing and decide to let it wait.",
+  "next": "Do it every evening for a week.",
+  "whenNot": "Could asking for help cause conflict at home? Then pick something you can simply move.",
+  "whyShort": "One thing less leaves room for what matters.",
+  "how": "Taking one thing off tomorrow's list leaves more room for what matters.",
+  "notice": "Tomorrow, notice how your day feels.",
+  "checkWhen": "day3",
+  "check": "Yesterday, did your day feel easier to manage, the same, or harder?",
+  "medNote": false,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "N7",
+  "na": true,
+  "title": "Your calm plan for a hot flush",
+  "themes": [
+   "body"
+  ],
+  "fam": "Hot flushes",
+  "min": 2,
+  "burden": 1,
+  "signals": [
+   "b1",
+   "s3"
+  ],
+  "when": "The next time a hot flush starts",
+  "need": "Nothing",
+  "steps": [
+   "When you feel it start, stop for a moment, if you can.",
+   "Drop your shoulders and loosen your hands.",
+   "Tell yourself: “This will pass. I'm okay.” Then carry on."
+  ],
+  "extra": [
+   [
+    "At night",
+    "Keep water by the bed. If a flush wakes you, take a sip. Say the same words and settle back down."
+   ]
+  ],
+  "lighter": "Stop, drop your shoulders, and tell yourself: “This will pass.”",
+  "next": "Notice what often comes before a flush, and have your plan ready.",
+  "whenNot": "Are hot flushes new, very frequent, or with other symptoms? Talk to your doctor.",
+  "whyShort": "A calm plan can make hot flushes easier to get through.",
+  "how": "A calm, planned response can make hot flushes easier to get through. It comes from approaches recommended for hot flushes.",
+  "notice": "These days, notice how you get through each flush.",
+  "checkWhen": "day3",
+  "check": "These last few days, were hot flushes easier to get through, the same, or harder?",
+  "medNote": false,
+  "quiet": false
+ },
+ {
+  "id": "N6",
+  "title": "Strength, twice a week",
+  "themes": [
+   "body"
+  ],
+  "fam": "Movement",
+  "min": 10,
+  "burden": 2,
+  "signals": [
+   "b2",
+   "b3"
+  ],
+  "when": "Twice this week",
+  "need": "A sturdy chair and a wall",
+  "steps": [
+   "Twice this week, do 10 minutes of simple moves at home.",
+   "For example: stand up from a chair, carry shopping bags, or do wall push-ups.",
+   "Move slowly and never into pain."
+  ],
+  "extra": [
+   [
+    "Wall push-ups",
+    "Stand an arm's length from a wall, hands flat on it. Bend your elbows to bring your chest to the wall. Push back."
+   ]
+  ],
+  "lighter": "One move: stand up from a chair 10 times.",
+  "next": "Add a third day.",
+  "whenNot": "If any pain is sharp or new, stop and talk to your doctor. If you have a heart or joint problem, ask your doctor first.",
+  "whyShort": "Stronger muscles support your energy and joints.",
+  "how": "Strengthening your muscles twice a week supports energy and joints. It's part of global activity guidelines.",
+  "notice": "This week, notice how your body feels after the moves.",
+  "checkWhen": "day3",
+  "check": "These last few days, did your body feel better, the same, or worse?",
+  "opts": [
+   "Better",
+   "Same",
+   "Worse"
+  ],
+  "medNote": true,
+  "na": false,
+  "quiet": false
+ },
+ {
+  "id": "C17",
+  "title": "Three gentle stretches",
+  "themes": [
+   "body",
+   "sleep"
+  ],
+  "fam": "Movement",
+  "min": 10,
+  "burden": 1,
+  "signals": [
+   "b2"
+  ],
+  "when": "Tonight, before bed",
+  "need": "A little floor space",
+  "steps": [
+   "Neck: sit and slowly tilt your head toward one shoulder. Hold for 3 slow breaths. Then the other side.",
+   "Shoulders: roll them slowly backwards 5 times.",
+   "Back and hips: lie on your back. Hug one knee to your chest for 3 slow breaths, then the other. Do the set twice, slowly, never into pain."
+  ],
+  "lighter": "Only the neck and shoulders, once.",
+  "next": "Do it in the morning too.",
+  "whenNot": "If any pain is sharp, new or getting worse, stop and talk to your doctor.",
+  "whyShort": "Gentle stretching eases stiffness and helps you relax.",
+  "how": "Gentle stretching eases stiffness and helps your body relax.",
+  "notice": "Tomorrow morning, notice how loose your body feels.",
+  "checkWhen": "next",
+  "check": "This morning, did your body feel looser, the same, or stiffer?",
+  "opts": [
+   "Looser",
+   "Same",
+   "Stiffer"
+  ],
+  "medNote": true,
+  "na": false,
+  "quiet": false
+ }
+]

@@ -30,7 +30,7 @@ import { AfterCheckinScreen, afterTitle, answersToSend, checkinComplete, Checkin
 import { browserPush, type PushClient } from './push.js';
 import { track } from './analytics.js';
 import { t } from './copy.js';
-import { canContinue, emptyDraft, goBack, goForward, looksLikeEmail, nextScreen, saveBody, scoreRequest, topicOfScreen, withRecord } from './flow.js';
+import { canContinue, emptyDraft, goBack, goForward, looksLikeEmail, nextScreen, saveBody, rejectCard, scoreRequest, topicOfScreen, withRecord } from './flow.js';
 import { clearDraft, DRAFT_KEY, loadDraft, saveDraft } from './storage.js';
 import {
   clearPending,
@@ -50,6 +50,7 @@ import { ErrorNote, Layout, PrimaryButton } from './components/ui.js';
 import * as S from './screens/snapshot.js';
 import { Approach, Crisis, Exit, Support } from './screens/safety.js';
 import { Result } from './screens/result.js';
+import { ChangeTopic, NotForMe, StepSection } from './screens/step.js';
 import { AccountHome, CheckEmail, Save, SignIn } from './screens/account.js';
 import { PushAsk, pushState, ReminderSettings } from './screens/reminders.js';
 
@@ -648,6 +649,16 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       setResult(r);
       setDraft((d) => withRecord(d, r));
     });
+  /** Another card or another first topic (brief 5.5): full re-run. Until it arrives she keeps the card she has. */
+  const rerun = (next: SnapshotDraft) =>
+    withServer(async () => {
+      const r = await api.score(scoreRequest(next));
+      setResult(r);
+      setDraft(withRecord(next, r));
+    });
+  const turnDown = (kind: 'tried_before' | 'not_for_me') => {
+    if (result?.step) void rerun(rejectCard(draft, result.step.card.id, kind));
+  };
   useEffect(() => {
     if (draft.screen === 'result' && !result && !exitType) void loadResult();
   }, [draft.screen]);
@@ -659,6 +670,29 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       return (
         <Layout title={t('crisis.title')} screenKey="crisis">
           <Crisis onClose={close} />
+        </Layout>
+      );
+    }
+    if (overlay === 'notForMe' || (overlay === 'changeTopic' && result)) {
+      return (
+        <Layout title={t(`step.${overlay}Screen.title`)} screenKey={overlay} onBack={close}>
+          {overlay === 'notForMe' ? (
+            <NotForMe
+              onPick={() => {
+                turnDown('not_for_me');
+                close();
+              }}
+            />
+          ) : (
+            <ChangeTopic
+              result={result!}
+              current={draft.chosenTopic!}
+              onSubmit={(topic) => {
+                if (topic !== draft.chosenTopic) void rerun({ ...draft, chosenTopic: topic });
+                close();
+              }}
+            />
+          )}
         </Layout>
       );
     }
@@ -954,9 +988,23 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       body = result ? (
         <>
           <Result result={result} draft={draft} onSupport={() => openOverlay('support')} />
-          <div class="actions">
-            <PrimaryButton onClick={() => forward(draft)}>{t('result.save')}</PrimaryButton>
-          </div>
+          {result.step ? (
+            <StepSection
+              step={result.step}
+              afterRejection={draft.rejected.length > 0}
+              busy={busy}
+              error={error}
+              onTry={() => forward(draft)}
+              onTriedBefore={() => turnDown('tried_before')}
+              onNotForMe={() => openOverlay('notForMe')}
+              onNotThisEither={() => turnDown('not_for_me')}
+              onChangeTopic={() => openOverlay('changeTopic')}
+            />
+          ) : (
+            <div class="actions">
+              <PrimaryButton onClick={() => forward(draft)}>{t('result.save')}</PrimaryButton>
+            </div>
+          )}
         </>
       ) : (
         <>

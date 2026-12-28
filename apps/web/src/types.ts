@@ -19,7 +19,7 @@ export type ScreenId =
   | 'save';
 
 /** Screens shown on top of the flow; never saved, so a refresh returns to the flow. */
-export type OverlayId = 'crisis' | 'support' | 'approach' | 'privacy' | 'notMedical' | 'terms';
+export type OverlayId = 'crisis' | 'support' | 'approach' | 'privacy' | 'notMedical' | 'terms' | 'changeTopic' | 'notForMe';
 
 /** Everything she has entered before saving (brief 9.4: stays on her phone). */
 export interface SnapshotDraft {
@@ -59,6 +59,8 @@ export interface SnapshotDraft {
   /** Server decision for screen 11 (brief 4.5). */
   askQuietPlace?: boolean | undefined;
   quietPlace?: 'yes' | 'notReally' | undefined;
+  /** Cards she turned down on the result (brief 5.5), sent with the answers so the next card can be picked. */
+  rejected: { cardId: string; kind: 'tried_before' | 'not_for_me' }[];
   /** Sealed decision record from the server for the result she saw; sent with the answers on saving (plan Q2). */
   record?: string | undefined;
   /** What `record` was computed from (answers and rule versions). */
@@ -67,6 +69,33 @@ export interface SnapshotDraft {
   saveEmail?: string | undefined;
   saveMarketing?: boolean | undefined;
   saveReminder?: 'morning' | 'evening' | 'none' | undefined;
+}
+
+/** Her first step, picked by the server. The card text is content from the server; the rest is ids. */
+export interface StepView {
+  contentVersion: string;
+  version: 'lighter' | 'standard' | 'next';
+  /** No card fitted: the gentle card of her topic (brief 5.4). */
+  fallback: boolean;
+  reason:
+    | { kind: 'diary'; reason: string }
+    | { kind: 'statement'; statement: string }
+    | { kind: 'topic'; topic: TopicId }
+    | { kind: 'time' }
+    | null;
+  treatmentNote: boolean;
+  card: {
+    id: string;
+    title: string;
+    when: string;
+    need: string;
+    steps: string[];
+    extra: [string, string][];
+    whenNot: string;
+    whyShort: string;
+    how: string;
+    notice: string;
+  };
 }
 
 /** Ids from POST /v1/snapshot/score. Topic scores are never sent (words only). */
@@ -82,6 +111,10 @@ export interface ScoreResponse {
   unanswered: string[];
   pattern: string;
   links: string[];
+  /** Screen 13: the topic to suggest (brief 4.4). */
+  framedTopic: { topic: TopicId };
+  /** null when no step was asked for (after 6a "Yes", brief 8.2). */
+  step: StepView | null;
   /** Sealed decision record; null when the server has accounts turned off. */
   record: string | null;
 }

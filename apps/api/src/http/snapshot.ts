@@ -5,15 +5,29 @@ import {
   EntryInputError,
   scoreSnapshot,
   snapshotChecks,
+  validateStepAnswers,
   SnapshotInputError,
   type PartialSnapshotInput,
   type SnapshotInput,
 } from '@ltw/engine';
 import { saveSnapshot, SnapshotSaveError, type SnapshotSaveDeps } from '../snapshot/service.js';
 import { sealSnapshotRecord, snapshotInputsDigest } from '../snapshot/record.js';
+import { pickFirstStep, stepResponse, type StepRecord } from '../step/service.js';
 import { call, requireSession } from './auth.js';
 import type { ApiContent } from './content.js';
 import { HttpError } from './errors.js';
+
+/** Screens 9b, 10, 11 and the cards she turned down: what the step engine needs (brief 5). */
+const stepAnswersShape = {
+  treatments: z.array(z.string().min(1).max(64)).max(32),
+  tried: z.record(z.string().min(1).max(64), z.string().min(1).max(64).nullable()),
+  fitsLife: z.strictObject({
+    minutes: z.number().int(),
+    energy: z.string().min(1).max(64),
+    quietPlace: z.boolean().nullable(),
+  }),
+};
+const rejectedCards = z.array(z.strictObject({ cardId: z.string().regex(/^[A-Za-z0-9]{1,8}$/), kind: z.enum(['tried_before', 'not_for_me']) })).max(64);
 
 /**
  * Request shape only. Which statements, topics and roles exist is data in the rules
@@ -26,6 +40,8 @@ export const snapshotScoreRequest = z.strictObject({
     z.enum(['never', 'sometimes', 'often', 'almostAlways', 'preferNotToSay']),
   ),
   roles: z.array(z.string().min(1).max(64)).max(32),
+  /** Left out: the result comes without a step. */
+  step: z.strictObject({ ...stepAnswersShape, rejected: rejectedCards }).optional(),
 });
 
 const answer = z.enum(['never', 'sometimes', 'often', 'almostAlways', 'preferNotToSay']);
@@ -39,15 +55,11 @@ export const snapshotChecksRequest = z.strictObject({
 export const snapshotSaveRequest = z.strictObject({
   consentTicket: z.string().min(1).max(2048),
   record: z.string().min(1).max(8192),
-  ...snapshotScoreRequest.shape,
+  ...snapshotScoreRequest.omit({ step: true }).shape,
   periods: z.string().min(1).max(64),
-  treatments: z.array(z.string().min(1).max(64)).max(32),
-  tried: z.record(z.string().min(1).max(64), z.string().min(1).max(64).nullable()),
-  fitsLife: z.strictObject({
-    minutes: z.number().int(),
-    energy: z.string().min(1).max(64),
-    quietPlace: z.boolean().nullable(),
-  }),
+  ...stepAnswersShape,
+  rejected: rejectedCards.optional(),
+  withoutStep: z.boolean().optional(),
 });
 
 export const entryRequest = z
@@ -72,7 +84,9 @@ function invalid(error: z.ZodError): never {
  * when she saves on screen 16 (plan Q2). `record` is null when accounts are turned off.
  * The request body is never logged (see server.ts).
  *
- * Returns ids only; text comes from resource files on the client (CLAUDE.md rule 2).
+ * With `step` in the request the first step is picked too (brief 5). Its card text is content from
+ * cards.json and comes with the response; everything else is ids, with the text in resource files
+ * on the client (CLAUDE.md rule 2).
  * Safety comes first in the response: the client must act on `safety` before anything
  * else (CLAUDE.md rule 5). Topic scores are not returned: the client shows area words,
  * never numbers.
@@ -86,9 +100,16 @@ export function registerSnapshotRoutes(
     const parsed = snapshotScoreRequest.safeParse(request.body);
     if (!parsed.success) invalid(parsed.error);
 
+    const { step: stepAnswers, ...rest } = parsed.data;
+    const input = rest as SnapshotInput;
     let result;
+    let step: StepRecord | null = null;
     try {
-      result = scoreSnapshot(parsed.data as SnapshotInput, content.snapshotRules, content.snapshotSafetyRules);
+      result = scoreSnapshot(input, content.snapshotRules, content.snapshotSafetyRules);
+      if (stepAnswers) {
+        validateStepAnswers(stepAnswers, content.snapshotOptions);
+        step = pickFirstStep(input, stepAnswers, content);
+      }
     } catch (err) {
       if (err instanceof SnapshotInputError) {
         // Engine messages name ids only (statement, topic), never answers.
@@ -110,11 +131,13 @@ export function registerSnapshotRoutes(
       pattern: result.pattern,
       links: result.links,
       framedTopic: result.framedTopic,
+      step: step && stepAnswers ? stepResponse(step, stepAnswers.treatments, content) : null,
       record: records
         ? sealSnapshotRecord(records.key, {
             completedAt: records.now(),
-            inputsDigest: snapshotInputsDigest(parsed.data as SnapshotInput),
+            inputsDigest: snapshotInputsDigest(input),
             result,
+            step,
           })
         : null,
     };
@@ -177,11 +200,11 @@ export function registerSnapshotSaveRoute(app: FastifyInstance, deps: SnapshotSa
     const who = await session(request);
     const parsed = snapshotSaveRequest.safeParse(request.body);
     if (!parsed.success) invalid(parsed.error);
-    const { consentTicket, record, chosenTopic, answers, roles, ...extras } = parsed.data;
+    const { consentTicket, record, chosenTopic, answers, roles, rejected = [], withoutStep = false, ...extras } = parsed.data;
     reply.header('cache-control', 'no-store');
     try {
       const input = { chosenTopic, answers, roles } as SnapshotInput;
-      const { alreadySaved } = await call(() => saveSnapshot(deps, who.pid, { consentTicket, record, input, extras }));
+      const { alreadySaved } = await call(() => saveSnapshot(deps, who.pid, { consentTicket, record, input, extras, rejected, withoutStep }));
       return { stored: true, alreadySaved };
     } catch (err) {
       if (err instanceof SnapshotSaveError) throw new HttpError(409, err.code, err.message);

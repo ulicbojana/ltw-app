@@ -66,7 +66,7 @@ Everything that is a value (thresholds, link lifetimes, offer caps, the deletion
 
 | Question | What is built now | What may change |
 |---|---|---|
-| Q2 pre-account decision log | **Answered and built:** the record is stored on saving, as `decision_log.kind = 'snapshot'` (vault migration 0003). `decision_log.pid` stays required; nothing before screen 16 is stored. | The first step's record joins with the step engine. |
+| Q2 pre-account decision log | **Answered and built:** the record is stored on saving, as `decision_log.kind = 'snapshot'` (vault migration 0003). `decision_log.pid` stays required; nothing before screen 16 is stored. | The first step has its own record, `kind = 'first_step'`. |
 | Q2 / Q8 safety events before an account | **Answered (28 Dec 2026):** an event before the account is only counted, never linked to her. On saving, `safety_event` gets only that 6a was asked (screen `6a`). Her answer is stored nowhere; migration 0004 removes it from older check-in events. | [PROVISIONAL] until counsel and the safety reviewer confirm. |
 | Q4 analytics properties | No analytics store in this change. | Built once Q4 is answered. |
 | Q5 decision log in the console | Candidates, points, filters and reason are in `details_enc`. | Q5 decides which of these the console may show. |
