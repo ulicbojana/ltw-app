@@ -5,6 +5,8 @@ import type { OverlayId } from '../types.js';
 
 interface LayoutProps {
   title: string;
+  /** Small line above the title (Screen Copy "Eyebrow"). */
+  eyebrow?: string | undefined;
   children: ComponentChildren;
   onBack?: (() => void) | undefined;
   onOverlay?: ((id: OverlayId) => void) | undefined;
@@ -13,7 +15,7 @@ interface LayoutProps {
 }
 
 /** Every screen: back, heading (focused on change), content, footer links (brief 4.1, 9.5). */
-export function Layout({ title, children, onBack, onOverlay, screenKey }: LayoutProps) {
+export function Layout({ title, eyebrow, children, onBack, onOverlay, screenKey }: LayoutProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -28,6 +30,7 @@ export function Layout({ title, children, onBack, onOverlay, screenKey }: Layout
         )}
       </header>
       <main class="screen__main">
+        {eyebrow && <p class="eyebrow">{eyebrow}</p>}
         <h1 ref={heading} tabIndex={-1}>
           {title}
         </h1>
@@ -55,6 +58,8 @@ export function Layout({ title, children, onBack, onOverlay, screenKey }: Layout
 export interface Option {
   id: string;
   label: string;
+  /** Second line of the option (screen 4 subtitles). */
+  sub?: string;
 }
 
 /** Single choice, drawn as chips. Native radios keep keyboard and screen-reader support. */
@@ -64,10 +69,15 @@ export function ChoiceGroup(props: {
   options: Option[];
   value: string | undefined;
   onChange: (id: string) => void;
+  /** The question is already on screen (the title, or the ticked item): keep it for screen readers only. */
+  hideLegend?: boolean;
+  /** Small line above the answers (screens 5-8). */
+  hint?: string;
 }) {
   return (
     <fieldset class="group">
-      <legend>{props.legend}</legend>
+      <legend class={props.hideLegend ? 'sr-only' : undefined}>{props.legend}</legend>
+      {props.hint && <p class="muted hint">{props.hint}</p>}
       <div class="chips">
         {props.options.map((o) => (
           <label class="chip" key={o.id}>
@@ -78,7 +88,10 @@ export function ChoiceGroup(props: {
               checked={props.value === o.id}
               onChange={() => props.onChange(o.id)}
             />
-            <span>{o.label}</span>
+            <span>
+              {o.label}
+              {o.sub && <span class="chip__sub"> {o.sub}</span>}
+            </span>
           </label>
         ))}
       </div>
@@ -94,10 +107,11 @@ export function CheckGroup(props: {
   onToggle: (id: string) => void;
   /** Rendered under a ticked option (screen 10 outcome). */
   under?: (id: string) => ComponentChildren;
+  hideLegend?: boolean;
 }) {
   return (
     <fieldset class="group">
-      <legend>{props.legend}</legend>
+      <legend class={props.hideLegend ? 'sr-only' : undefined}>{props.legend}</legend>
       <div class="chips chips--stack">
         {props.options.map((o) => (
           <div key={o.id}>

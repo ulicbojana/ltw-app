@@ -56,10 +56,14 @@ export function clearPending(storage: Storage): void {
   safely(() => storage.removeItem(PENDING_SAVE_KEY));
 }
 
-/** After the account is created: the answers wait here for the upload, and the Snapshot draft ends. */
+/**
+ * After the account is created: the answers wait here for the upload, and the Snapshot draft ends.
+ * Her answer to 6a is not kept with the Snapshot (Ivana, 28 Dec 2026).
+ */
 export function keepSavedSnapshot(storage: Storage, draft: SnapshotDraft): void {
   safely(() => {
-    storage.setItem(SAVED_SNAPSHOT_KEY, JSON.stringify(draft));
+    const { safetyAnswer: _, personalisationStoppedThisSession: __, ...kept } = draft;
+    storage.setItem(SAVED_SNAPSHOT_KEY, JSON.stringify(kept));
     storage.removeItem(DRAFT_KEY);
   });
 }

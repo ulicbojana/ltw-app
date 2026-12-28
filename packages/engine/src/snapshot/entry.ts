@@ -8,7 +8,8 @@ export interface EntryRules {
   version: string;
   date: string;
   status: string;
-  age: { min: number; rangeMin: number; rangeMax: number };
+  /** Exits: `underAgeExit` below `min`, `outOfRangeExit` outside rangeMin-rangeMax (Screen Copy v5.1, screen 2). */
+  age: { min: number; rangeMin: number; rangeMax: number; underAgeExit: string; outOfRangeExit: string };
   /** Exit types, first wins when more than one applies. */
   exitOrder: string[];
   safetyCheckItems: { id: string; exit: string }[];
@@ -47,8 +48,9 @@ export function checkEntry(input: EntryInput, rules: EntryRules): EntryResult {
     if (!Number.isInteger(input.age) || input.age < 0 || input.age > 150) {
       throw new EntryInputError('age must be a whole number of years');
     }
-    const { min, rangeMin, rangeMax } = rules.age;
-    if (input.age < min || input.age < rangeMin || input.age > rangeMax) exits.add('age');
+    const { min, rangeMin, rangeMax, underAgeExit, outOfRangeExit } = rules.age;
+    if (input.age < min) exits.add(underAgeExit);
+    else if (input.age < rangeMin || input.age > rangeMax) exits.add(outOfRangeExit);
   }
   if (input.safetyItems !== undefined) {
     const byId = new Map(rules.safetyCheckItems.map((i) => [i.id, i.exit]));
@@ -82,8 +84,8 @@ export function parseEntryRules(raw: unknown): EntryRules {
   ) {
     fail('age needs whole numbers min, rangeMin <= rangeMax');
   }
-  if (!Array.isArray(r.exitOrder) || r.exitOrder.length === 0 || !r.exitOrder.includes('age')) {
-    fail('exitOrder must be a non-empty array that includes "age"');
+  if (!Array.isArray(r.exitOrder) || !r.exitOrder.includes(age.underAgeExit) || !r.exitOrder.includes(age.outOfRangeExit)) {
+    fail('exitOrder must be an array that includes both age exits');
   }
   if (new Set(r.exitOrder).size !== r.exitOrder.length) fail('exitOrder has duplicates');
   if (!Array.isArray(r.safetyCheckItems) || r.safetyCheckItems.length === 0) fail('safetyCheckItems must be a non-empty array');

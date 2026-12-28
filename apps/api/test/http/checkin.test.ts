@@ -102,6 +102,7 @@ async function seedJourney(pid: string, opts: { topic?: 'sleep' | 'mood'; cardId
       id: randomUUID(),
       pid,
       completed_local_date: day1,
+      day1_local_date: day1,
       time_zone: TZ,
       chosen_topic: topic,
       rules_version: 't',
@@ -284,11 +285,23 @@ describe('check-in API', () => {
     const logs = await vault.selectFrom('decision_log').select(['kind', 'day_number']).where('pid', '=', pid).execute();
     expect(logs).toEqual([{ kind: 'safety', day_number: 4 }]);
 
-    const yes = await app.inject({ method: 'POST', url: '/v1/checkin/2027-02-04/safety-question', headers: as(token), payload: { answer: 'yes' } });
-    expect(yes.json()).toEqual({ crisis: true });
+    const yes = await app.inject({ method: 'POST', url: '/v1/checkin/2027-02-04/safety-question', headers: as(token), payload: { crisisShown: true } });
+    expect(yes.statusCode).toBe(204);
+    // The answer has no place in the request, and what is stored does not say it.
+    const old = await app.inject({ method: 'POST', url: '/v1/checkin/2027-02-04/safety-question', headers: as(token), payload: { answer: 'yes' } });
+    expect(old.statusCode).toBe(400);
+    const types = (await vault.selectFrom('safety_event').select('type').where('pid', '=', pid).execute()).map((e) => e.type).sort();
+    expect(types).toEqual(['crisis_shown', 'safety_question_answered', 'safety_question_asked', 'warning_very_low_streak']);
     // Editing the check-in the same day does not ask 6a again.
     const again = await put(token, '2027-02-04', sleepAnswers({ dayRating: 'very_low' }));
     expect(again.json().after.safety.askSafetyQuestion).toBe(false);
+    // Nor do the next days of the same streak, until 7 days have passed (Ivana, 28 Dec 2026).
+    const asked: boolean[] = [];
+    for (const d of ['05', '06', '07', '08', '09', '10', '11']) {
+      setManila(`2027-02-${d}`);
+      asked.push((await put(token, `2027-02-${d}`, sleepAnswers({ dayRating: 'very_low' }))).json().after.safety.askSafetyQuestion);
+    }
+    expect(asked).toEqual([false, false, false, false, false, false, true]);
 
     // The warning stays in the account until she closes it.
     expect((await app.inject({ method: 'GET', url: '/v1/warnings', headers: as(token) })).json()).toEqual({ warnings: ['very_low_streak'] });
@@ -308,7 +321,8 @@ describe('check-in API', () => {
     const today = (await app.inject({ method: 'GET', url: `/v1/checkin/today?timeZone=${TZ}`, headers: as(token) })).json();
     expect(today.offlineSafety).toEqual({
       safetyRulesVersion: content.checkinSafetyRules.version,
-      veryLowStreak: { warning: 'very_low_streak', dayRatingAtMost: 0, length: 3, streakCounts: 'checkins', askSafetyQuestion: true },
+      veryLowStreak: { warning: 'very_low_streak', dayRatingAtMost: 0, length: 3, withinDays: 7, askSafetyQuestion: true, safetyQuestionRepeatDays: 7 },
+      lastSafetyQuestionOn: null,
       recent: [
         { localDate: '2027-02-02', dayRating: 0 },
         { localDate: '2027-02-03', dayRating: 0 },

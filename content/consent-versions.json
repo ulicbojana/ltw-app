@@ -1,12 +1,12 @@
 {
-  "version": "consent-versions-0.1.0",
-  "date": "2026-12-15",
+  "version": "consent-versions-0.2.0",
+  "date": "2026-12-28",
   "status": "PLACEHOLDER",
-  "note": "Text versions the server accepts for each consent (brief 9.4: store when it was given and which text version). Each list holds the current version and, during a change, the previous one. The versions must match resources/en/app.json (consent.textVersion, save.termsTextVersion, save.marketingTextVersion); a test checks this. Real versions come with the texts from counsel and Screen Copy v5.1 + Corrections v7.",
+  "note": "Text versions the server accepts for each consent (brief 9.4: store when it was given and which text version). Each list holds the current version and, during a change, the previous one. The versions must match resources/en/app.json (consent.textVersion, save.termsTextVersion, save.marketingTextVersion); a test checks this. health_data and marketing: wording from Screen Copy v5.1 (counsel still confirms the consent text). terms: placeholder until counsel sends the Terms and Privacy notice.",
   "source": "LTW Developer Brief v1 (unified), section 9.4",
   "accepted": {
-    "health_data": ["consent-health-placeholder-0"],
+    "health_data": ["consent-health-screen-copy-5.1"],
     "terms": ["terms-privacy-placeholder-0"],
-    "marketing": ["marketing-placeholder-0"]
+    "marketing": ["marketing-screen-copy-5.1"]
   }
 }

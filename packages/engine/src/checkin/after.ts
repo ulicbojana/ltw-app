@@ -1,4 +1,4 @@
-import { veryLowStreakFires } from './streak.js';
+import { veryLowSafetyQuestionDue, veryLowStreakFires } from './streak.js';
 import { addDays, type LocalDate } from './dates.js';
 import type {
   AfterCheckinInput,
@@ -24,12 +24,6 @@ function inWindow(history: CheckinRecord[], today: LocalDate, days: number): Che
   return history.filter((c) => c.localDate >= from && c.localDate <= today);
 }
 
-/** "Very low" N days in a row (brief 8.3). What "in a row" counts is a setting (README question 23). */
-function veryLowStreak(input: AfterCheckinInput, safety: CheckinSafetyRules): { dates: LocalDate[]; fired: boolean } {
-  const checkins = input.history.map((c) => ({ localDate: c.localDate, dayRating: c.values.dayRating }));
-  return veryLowStreakFires(checkins, input.today, safety.veryLowStreak);
-}
-
 export function evaluateAfterCheckin(
   input: AfterCheckinInput,
   rules: CheckinRules,
@@ -39,7 +33,8 @@ export function evaluateAfterCheckin(
   const { today, now } = input;
 
   // ---- Safety (brief 8.3) ----
-  const streak = veryLowStreak(input, safety);
+  const dayRatings = input.history.map((c) => ({ localDate: c.localDate, dayRating: c.values.dayRating }));
+  const streak = veryLowStreakFires(dayRatings, today, safety.veryLowStreak);
   const reasonWarnings = safety.reasonWarnings.map((r) => {
     const nights = inWindow(input.history, today, r.windowDays).filter(
       (c) =>
@@ -59,10 +54,8 @@ export function evaluateAfterCheckin(
   });
 
   const askSafetyQuestion =
-    streak.fired &&
     safety.veryLowStreak.askSafetyQuestion &&
-    !input.safetyQuestionAnsweredToday &&
-    (safety.veryLowStreak.safetyQuestionEveryTime || show.includes(safety.veryLowStreak.warning));
+    veryLowSafetyQuestionDue(dayRatings, today, safety.veryLowStreak, input.lastSafetyQuestionOn);
 
   // ---- Pattern (brief 6.4): same reason N times in the last 7 days for her topic ----
   const window = inWindow(input.history, today, rules.pattern.windowDays);
@@ -102,7 +95,7 @@ export function evaluateAfterCheckin(
       checkinRulesVersion: rules.version,
       safetyRulesVersion: safety.version,
       matrixVersion: matrix.version,
-      veryLowStreak: streak,
+      veryLowStreak: { ...streak, lastSafetyQuestionOn: input.lastSafetyQuestionOn },
       reasonWarnings,
       patternCounts: counts,
       window: { from: addDays(today, -(rules.pattern.windowDays - 1)), to: today, checkins: window.length },

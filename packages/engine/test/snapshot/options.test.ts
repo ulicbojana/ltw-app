@@ -5,7 +5,7 @@ import { parseSnapshotOptions, validateSnapshotExtras, type SnapshotExtras } fro
 const raw = JSON.parse(readFileSync(new URL('../../../../content/snapshot-options.json', import.meta.url), 'utf8'));
 const options = parseSnapshotOptions(raw);
 const ok: SnapshotExtras = {
-  periods: 'irregular',
+  periods: 'changing',
   treatments: ['hrt', 'thyroid'],
   tried: { writing: 'helped', supplements: null },
   fitsLife: { minutes: 15, energy: 'low', quietPlace: null },

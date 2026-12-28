@@ -76,14 +76,14 @@ try {
     pattern: 'dev-seed',
     links: [],
     framedTopic: { status: 'resolved', topic, by: 'her_topic' },
-    safety: { safetyRulesVersion: 'dev-seed', showSafetyQuestion: false, personalisationStopped: false },
+    safety: { safetyRulesVersion: 'dev-seed', showSafetyQuestion: false, doctorWarning: false },
     rejectedBeforeSave: [],
   };
   await vault.transaction().execute(async (tx) => {
     await tx.deleteFrom('checkin').where('pid', '=', pid).execute();
     await tx.deleteFrom('step').where('pid', '=', pid).execute();
     if (saved) {
-      await tx.updateTable('snapshot').set({ completed_local_date: day1 }).where('id', '=', saved.id).execute();
+      await tx.updateTable('snapshot').set({ day1_local_date: day1 }).where('id', '=', saved.id).execute();
     } else {
       await tx
         .insertInto('snapshot')
@@ -91,6 +91,7 @@ try {
           id: randomUUID(),
           pid,
           completed_local_date: day1,
+          day1_local_date: day1,
           time_zone: user.time_zone,
           chosen_topic: topic,
           rules_version: 'dev-seed',

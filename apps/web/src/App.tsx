@@ -15,17 +15,18 @@ import {
   cacheForm,
   loadCached,
   loadOutbox,
-  loadSafetyAnswers,
+  loadSafetyEvents,
   localDateIn,
   newClientId,
   offlineSafetyQuestionDue,
   queueCheckin,
-  queueSafetyAnswer,
+  queueSafetyEvent,
   rememberDayRating,
+  rememberSafetyQuestion,
   removeQueued,
-  removeSafetyAnswer,
+  removeSafetyEvent,
 } from './outbox.js';
-import { AfterCheckinScreen, answersToSend, checkinComplete, CheckinScreen, UnusualScreen } from './screens/checkin.js';
+import { AfterCheckinScreen, afterTitle, answersToSend, checkinComplete, CheckinScreen, UnusualScreen } from './screens/checkin.js';
 import { browserPush, type PushClient } from './push.js';
 import { track } from './analytics.js';
 import { t } from './copy.js';
@@ -43,10 +44,11 @@ import {
   savePending,
   signInTokenFromHash,
 } from './session.js';
+import { topicOrder } from './rules.js';
 import type { OverlayId, ScoreResponse, SnapshotDraft } from './types.js';
 import { ErrorNote, Layout, PrimaryButton } from './components/ui.js';
 import * as S from './screens/snapshot.js';
-import { Crisis, Exit, Support } from './screens/safety.js';
+import { Approach, Crisis, Exit, Support } from './screens/safety.js';
 import { Result } from './screens/result.js';
 import { AccountHome, CheckEmail, Save, SignIn } from './screens/account.js';
 import { PushAsk, pushState, ReminderSettings } from './screens/reminders.js';
@@ -65,9 +67,9 @@ type AuthView =
   | { view: 'checkin'; form: CheckinForm; answers: CheckinAnswers; editing: boolean; clientId: string; offline: boolean }
   /**
    * Screen 20. `after` null = saved on the phone only, sent later; then `safetyPending` means the
-   * phone itself found "Very low" N days in a row and asks 6a now (plan Q3).
+   * phone itself found "Very low" N times in a row and asks 6a now (plan Q3).
    */
-  | { view: 'afterCheckin'; after: AfterCheckin | null; localDate: string; safetyPending: boolean; offlineWarning?: string | undefined }
+  | { view: 'afterCheckin'; after: AfterCheckin | null; localDate: string; triedStep: boolean | null; safetyPending: boolean; offlineWarning?: string | undefined }
   /** Screen 21; `back` is the check-in to return to (answers kept). */
   | { view: 'unusual'; initial?: UnusualReport; back: Extract<AuthView, { view: 'checkin' }> | null };
 
@@ -79,6 +81,24 @@ export interface AppProps {
 
 /** A message for her that is not an error (for example "your check-in starts once…"). */
 class CheckinNotice extends Error {}
+
+/** The one button at the bottom of a Snapshot screen (Screen Copy v5.1). */
+function continueLabel(d: SnapshotDraft): string {
+  switch (d.screen) {
+    case 'welcome':
+      return 'welcome.start';
+    case 'safetyCheck':
+      return d.safetyItems.length === 0 ? 'safetyCheck.none' : 'common.continue';
+    case 'tried':
+      return Object.keys(d.tried).length === 0 ? 'tried.nothingYet' : 'common.continue';
+    case 'fitsLife':
+      return 'fitsLife.submit';
+    case 'save':
+      return 'save.submit';
+    default:
+      return 'common.continue';
+  }
+}
 
 function errorText(err: unknown): string {
   return err instanceof ApiError && err.kind === 'offline' ? t('common.offline') : t('common.serverError');
@@ -263,38 +283,57 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
     );
 
   /** Screen 20 after a save; safety first (CLAUDE.md rule 5). */
-  const showAfter = (after: AfterCheckin, localDate: string) => {
+  const showAfter = (after: AfterCheckin, localDate: string, triedStep: boolean | null = null) => {
     for (const w of after.safety.warnings) track({ name: 'amber_shown', type: w });
     if (after.safety.askSafetyQuestion) track({ name: 'safety_route', screen: '6a_checkin' });
-    setAuth({ view: 'afterCheckin', after, localDate, safetyPending: after.safety.askSafetyQuestion });
+    setAuth({ view: 'afterCheckin', after, localDate, triedStep, safetyPending: after.safety.askSafetyQuestion });
+  };
+
+  /** The server's result, without 6a when she already answered it for that day on this phone. */
+  const withoutAnswered = (after: AfterCheckin, localDate: string): AfterCheckin =>
+    loadSafetyEvents(storage)[localDate] ? { ...after, safety: { ...after.safety, askSafetyQuestion: false } } : after;
+
+  /**
+   * Tells the server that she answered 6a (and whether the crisis screen opened, never the answer).
+   * One that can't be sent now waits for the next sync; it goes only after its check-in is saved.
+   */
+  const sendSafetyEvents = async () => {
+    for (const [localDate, event] of Object.entries(loadSafetyEvents(storage))) {
+      if (loadOutbox(storage)[localDate]) continue;
+      try {
+        await authed((token) => api.safetyQuestion(token, localDate, event));
+      } catch (err) {
+        if (!(err instanceof ApiError && err.code === 'no_checkin')) return;
+      }
+      removeSafetyEvent(storage, localDate);
+    }
   };
 
   /**
    * Sends check-ins waiting on this phone. A resend edits the same day on the server.
-   * A 6a answer she already gave offline (plan Q3) follows its check-in, so 6a is not asked twice.
-   * Otherwise, if one brings a safety message, it is shown now.
+   * When she already answered 6a offline (plan Q3), that follows its check-in, so 6a is not asked twice.
+   * Otherwise, if one brings a safety message, it is shown now; with several, 6a comes first.
    */
   const flushOutbox = async () => {
     const box = loadOutbox(storage);
+    let show: { after: AfterCheckin; localDate: string } | null = null;
     for (const [localDate, body] of Object.entries(box)) {
       try {
         const r = await authed((token) => api.saveCheckin(token, localDate, body));
         removeQueued(storage, localDate, body.clientId);
         track({ name: 'checkin_completed', day: r.dayNumber, fromReminder: body.fromReminder === true });
-        const answered = loadSafetyAnswers(storage)[localDate];
-        if (answered) {
-          await authed((token) => api.safetyQuestion(token, localDate, answered));
-          removeSafetyAnswer(storage, localDate);
-          if (r.after.safety.warnings.length > 0) showAfter({ ...r.after, safety: { ...r.after.safety, askSafetyQuestion: false } }, localDate);
-          continue;
-        }
-        if (r.after.safety.askSafetyQuestion || r.after.safety.warnings.length > 0) showAfter(r.after, localDate);
+        const after = withoutAnswered(r.after, localDate);
+        // Before the next day's check-in, so the server knows 6a was answered in this streak.
+        await sendSafetyEvents();
+        if (after.safety.askSafetyQuestion || (after.safety.warnings.length > 0 && !show?.after.safety.askSafetyQuestion)) show = { after, localDate };
       } catch (err) {
-        if (err instanceof ApiError && (err.kind === 'offline' || err.status === 401 || (err.status ?? 0) >= 500)) return;
+        if (err instanceof ApiError && (err.kind === 'offline' || err.status === 401 || (err.status ?? 0) >= 500)) break;
         // Refused for good (for example a day before day 1): nothing to retry.
         removeQueued(storage, localDate, body.clientId);
       }
     }
+    await sendSafetyEvents();
+    if (show) showAfter(show.after, show.localDate);
   };
 
   useEffect(() => {
@@ -339,19 +378,20 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
     // Saved on the phone first, so nothing is lost if the connection drops halfway.
     queueCheckin(storage, v.form.localDate, body);
     rememberDayRating(storage, v.form.localDate, v.answers.dayRating!);
+    const triedStep = v.answers.tried !== v.form.barrierWhenTried;
     return withServer(async () => {
       try {
         const r = await authed((token) => api.saveCheckin(token, v.form.localDate, body));
         removeQueued(storage, v.form.localDate, body.clientId);
         track({ name: 'checkin_completed', day: r.dayNumber, fromReminder: false });
-        showAfter(r.after, v.form.localDate);
+        showAfter(withoutAnswered(r.after, v.form.localDate), v.form.localDate, triedStep);
       } catch (err) {
         if (err instanceof ApiError && err.kind === 'offline') {
-          // Plan Q3: the phone checks "Very low" N days in a row itself and asks 6a now.
+          // Plan Q3: the phone checks "Very low" N times in a row itself and asks 6a now.
           const ask = offlineSafetyQuestionDue(storage, v.form.localDate);
           if (ask) track({ name: 'safety_route', screen: '6a_checkin' });
           const offlineWarning = ask ? loadCached(storage)?.offlineSafety.veryLowStreak.warning : undefined;
-          setAuth({ view: 'afterCheckin', after: null, localDate: v.form.localDate, safetyPending: ask, offlineWarning });
+          setAuth({ view: 'afterCheckin', after: null, localDate: v.form.localDate, triedStep, safetyPending: ask, offlineWarning });
           return;
         }
         if (err instanceof ApiError && err.status === 400) removeQueued(storage, v.form.localDate, body.clientId);
@@ -360,31 +400,24 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
     });
   };
 
+  /**
+   * 6a in the check-in (brief 8.3), online or offline (plan Q3). "Yes" opens the crisis screen at
+   * once, without waiting for the server; the built-in numbers work offline (CLAUDE.md rule 10).
+   * Only that she answered, and whether the crisis screen opened, is recorded (Ivana, 28 Dec 2026).
+   */
   const answerSafetyAgain = (v: Extract<AuthView, { view: 'afterCheckin' }>, answer: 'yes' | 'no' | 'prefer_not_to_say') => {
-    if (v.after === null) {
-      // Asked offline (plan Q3): the answer waits on the phone and follows the check-in when it syncs.
-      // The crisis screen works offline (built-in numbers, CLAUDE.md rule 10).
-      queueSafetyAnswer(storage, v.localDate, answer);
-      if (answer === 'yes') {
-        track({ name: 'safety_route', screen: 'crisis' });
-        setAuth({ view: 'account' });
-        openOverlay('crisis');
-        return;
-      }
+    const crisisShown = answer === 'yes';
+    queueSafetyEvent(storage, v.localDate, { crisisShown });
+    rememberSafetyQuestion(storage, v.localDate);
+    if (crisisShown) {
+      // Nothing else from this check-in follows it (README question 29).
+      track({ name: 'safety_route', screen: 'crisis' });
+      setAuth({ view: 'account' });
+      openOverlay('crisis');
+    } else {
       setAuth({ ...v, safetyPending: false });
-      return;
     }
-    return withServer(async () => {
-      const r = await authed((token) => api.safetyQuestion(token, v.localDate, answer));
-      if (r.crisis) {
-        // Crisis screen first (brief 8.3). Nothing else from this check-in follows it (README question 29).
-        track({ name: 'safety_route', screen: 'crisis' });
-        setAuth({ view: 'account' });
-        openOverlay('crisis');
-        return;
-      }
-      setAuth({ ...v, safetyPending: false });
-    });
+    void sendSafetyEvents();
   };
 
   const reportUnusual = (report: UnusualReport, fromCheckin: boolean) => {
@@ -541,7 +574,7 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       case 'save':
         return requestSaveLink();
       case 'safetyCheck':
-        if (draft.safetyNone) return forward(draft);
+        if (draft.safetyItems.length === 0) return forward({ ...draft, safetyNone: true });
         return withServer(async () => {
           const r = await api.entry({ safetyItems: draft.safetyItems });
           if (r.exit) return exit(r.exit);
@@ -580,6 +613,7 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
         const r = await api.checks({ chosenTopic: draft.chosenTopic!, answers: draft.answers });
         const show = r.safety.showSafetyQuestion;
         if (show === null) throw new ApiError('server', '6a undecided');
+        if (show) track({ name: 'safety_route', screen: '6a' });
         forward({
           ...draft,
           showSafetyQuestion: show,
@@ -629,8 +663,8 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       );
     }
     return (
-      <Layout title={t(`${overlay}.title`)} screenKey={overlay} onBack={close}>
-        {overlay === 'support' ? <Support /> : <p>{t(`${overlay}.body`)}</p>}
+      <Layout title={t(`${overlay}.title`)} eyebrow={overlay === 'approach' ? t('approach.eyebrow') : undefined} screenKey={overlay} onBack={close}>
+        {overlay === 'support' ? <Support /> : overlay === 'approach' ? <Approach /> : <p>{t(`${overlay}.body`)}</p>}
       </Layout>
     );
   }
@@ -700,7 +734,7 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
     const v = auth;
     return (
       <Layout
-        title={t('checkin.title')}
+        title={t(v.form.dayNumber === 1 ? 'checkin.titleFirst' : 'checkin.title')}
         screenKey="checkin"
         onBack={() => {
           setError(null);
@@ -736,9 +770,10 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       setAuth({ view: 'account' });
     };
     return (
-      <Layout title={v.after ? t('checkin.after.title') : t('checkin.queued.title')} screenKey="afterCheckin" onOverlay={openOverlay}>
+      <Layout title={afterTitle(v.after, v.safetyPending)} eyebrow={v.after ? t('checkin.after.eyebrow') : undefined} screenKey={v.safetyPending ? 'safetyAgain' : 'afterCheckin'} onOverlay={openOverlay}>
         <AfterCheckinScreen
           after={v.after}
+          triedStep={v.triedStep}
           safetyPending={v.safetyPending}
           offlineWarning={v.offlineWarning}
           onSafetyAnswer={(a) => answerSafetyAgain(v, a)}
@@ -760,7 +795,6 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       <Layout title={t('checkin.unusual.title')} screenKey="unusual" onBack={back} onOverlay={openOverlay}>
         <UnusualScreen
           initial={v.initial}
-          fromCheckin={v.back !== null}
           onReport={(report) => {
             if (v.initial !== report || report !== 'bleeding') reportUnusual(report, v.back !== null);
             if (v.back) setAuth({ ...v, back: { ...v.back, answers: { ...v.back.answers, unusualReport: report } } });
@@ -868,10 +902,12 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       : undefined;
 
   let title: string;
+  let eyebrow: string | undefined;
   let body;
   switch (draft.screen) {
     case 'welcome':
       title = t('welcome.title');
+      eyebrow = t('welcome.eyebrow');
       body = (
         <S.Welcome
           onSignIn={() => {
@@ -935,18 +971,22 @@ export function App({ api = httpApi(), storage = localStorage, push = browserPus
       body = <Save {...props} onOverlay={openOverlay} />;
       break;
     default:
-      title = t(`snapshot.topics.${topic}`);
+      title = t('snapshot.leadIn');
+      eyebrow = t('statements.part', {
+        n: String(topicOrder(draft.chosenTopic!).indexOf(topic!) + 1),
+        topic: t(`snapshot.topics.${topic}`),
+      });
       body = <S.Statements {...props} topic={topic!} />;
   }
 
   return (
-    <Layout title={title} screenKey={draft.screen} onBack={back} onOverlay={openOverlay}>
+    <Layout title={title} eyebrow={eyebrow} screenKey={draft.screen} onBack={back} onOverlay={openOverlay}>
       {body}
       {draft.screen !== 'result' && (
         <div class="actions">
           <ErrorNote message={error} />
-          <PrimaryButton onClick={onContinue} busy={busy}>
-            {draft.screen === 'welcome' ? t('welcome.start') : draft.screen === 'save' ? t('save.submit') : t('common.continue')}
+          <PrimaryButton onClick={onContinue} busy={busy} disabled={draft.screen === 'consent' && !draft.consentHealth}>
+            {t(continueLabel(draft))}
           </PrimaryButton>
         </div>
       )}

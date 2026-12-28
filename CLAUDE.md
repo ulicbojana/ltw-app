@@ -11,7 +11,7 @@ Source of truth: `LTW_Developer_Brief_v1_final.pdf` (v1 unified, by @Rastko). Th
 
 ## Rules that hold everywhere
 
-1. **Day numbers count from 1.** Day 1 is the day she completes the Snapshot. The prototype counted from 0; that caused bugs. Never use 0-based day indexes.
+1. **Day numbers count from 1.** Day 1 is the day she saves her account on screen 16 (Ivana, 28 Dec 2026; this replaces "the day she completes the Snapshot" in the brief). The prototype counted from 0; that caused bugs. Never use 0-based day indexes.
 2. **All user-facing text lives in resource files, never in code.** Screen copy, card text, pattern names, messages, crisis text. Copy is word for word from Screen Copy v5.1 + Corrections v7 (until v5.2 replaces both). Do not rewrite copy; flag problems instead.
 3. **Thresholds, the reason→card matrix, cards, pattern rules and [PROVISIONAL] values are data, not code.** They are versioned and editable without a release. Never hard-code a number that the brief marks as data. Engine logic reads them.
 4. **[PROVISIONAL]** = a value someone else confirms (safety reviewer, counsel). Build it as a setting that can change without a new release. **[OPEN]** = not decided; leave a clean place for it, do not invent a value.
@@ -31,6 +31,7 @@ Source of truth: `LTW_Developer_Brief_v1_final.pdf` (v1 unified, by @Rastko). Th
 - Progress is shown **only in words**, never as numbers, bars or colours.
 - A membership offer is always an offer, **never a block** on core features. Free users keep the Snapshot, one step and the daily check-in forever.
 - The app never promises that someone will get in touch.
+- Her answer to 6a is never stored or sent, only that 6a was asked and answered and that the crisis screen opened (Ivana, 28 Dec 2026, [PROVISIONAL]).
 - Account is created only on screen 16. Until then answers stay on the phone; the engine computes results without storing them.
 - **Every route into a new account passes screen 2** (consent). Google sign-in included.
 - Consents are stored separately (health data, terms, marketing) with when given and which text version. Each can be withdrawn on its own.
@@ -55,6 +56,7 @@ iOS App Store app, Sign in with Apple, Malay or Taglish in the app, watches or h
 
 - Brief sections: 2 scope · 4 screens and scoring · 5 engine · 6 check-in and reminders · 7 review, progress, day 7/14 · 8 safety · 9 membership, payments, account · 10 technical and data · 11 measurement and tests · 12 acceptance and open items.
 - Open items and who decides them: brief section 12.4.
+- Screen text: `LTW_Screen_Copy_v5.1.pdf`, corrections in `docs/copy-corrections.md`.
 - Known prototype bugs to avoid: brief section 12.3.
 - Team: Ivana Čanak (product owner, rules, acceptance), Iva Đurković (brand, copy tone), Rastko (commercial, payments, final go/no-go), external safety reviewer, external counsel.
 - Milestones: waitlist page 8 Jan 2027; app feature-complete in staging 23 Jan 2027; closed test 1 Feb 2027; public launch Manila 1 Mar 2027.

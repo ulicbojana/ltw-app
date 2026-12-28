@@ -11,14 +11,19 @@
  */
 import type { CheckinForm, CheckinSaveBody, CheckinToday, OfflineSafety } from './api.js';
 // The same pure function the server runs (plan Q3: the phone checks this one rule itself, offline).
-import { veryLowStreakFires } from '../../../packages/engine/src/checkin/streak.js';
+import { veryLowSafetyQuestionDue } from '../../../packages/engine/src/checkin/streak.js';
 
 export const OUTBOX_KEY = 'ltw.checkinOutbox.v1';
-export const FORM_KEY = 'ltw.checkinForm.v2';
-/** 6a answers given offline, sent after their check-in syncs. */
-export const SAFETY_OUTBOX_KEY = 'ltw.safetyAnswerOutbox.v1';
+export const FORM_KEY = 'ltw.checkinForm.v3';
+/**
+ * 6a answered in a check-in, not yet confirmed by the server: only that she answered and whether the
+ * crisis screen opened. Her answer is not kept, not even here (Ivana, 28 Dec 2026).
+ */
+export const SAFETY_OUTBOX_KEY = 'ltw.safetyEventOutbox.v2';
 
-export type SafetyAnswer = 'yes' | 'no' | 'prefer_not_to_say';
+export interface SafetyEvent {
+  crisisShown: boolean;
+}
 
 /** What is kept for an offline check-in: the form, the zone days are counted in, the offline safety rule. */
 export interface CachedCheckin {
@@ -88,6 +93,17 @@ export function cachedFormFor(storage: Storage, localDate: string): CheckinForm 
 }
 
 /**
+ * Remembers that she answered 6a on this check-in, so the offline rule asks once per streak.
+ */
+export function rememberSafetyQuestion(storage: Storage, localDate: string): void {
+  const cached = loadCached(storage);
+  if (!cached) return;
+  const last = cached.offlineSafety.lastSafetyQuestionOn;
+  if (last !== null && last >= localDate) return;
+  write(storage, FORM_KEY, { ...cached, offlineSafety: { ...cached.offlineSafety, lastSafetyQuestionOn: localDate } });
+}
+
+/**
  * Remembers this check-in's day rating, so the offline rule sees it next time. Keeps only as
  * many as the rule needs (date and rating, nothing else).
  */
@@ -96,33 +112,33 @@ export function rememberDayRating(storage: Storage, localDate: string, dayRating
   if (!cached) return;
   const dayRating = cached.form.dayRating.indexOf(dayRatingId);
   if (dayRating < 0) return;
+  const rule = cached.offlineSafety.veryLowStreak;
   const recent = [...cached.offlineSafety.recent.filter((c) => c.localDate !== localDate), { localDate, dayRating }]
     .sort((a, b) => (a.localDate < b.localDate ? -1 : 1))
-    .slice(-cached.offlineSafety.veryLowStreak.length);
+    .slice(-Math.max(rule.length, rule.withinDays, rule.safetyQuestionRepeatDays));
   write(storage, FORM_KEY, { ...cached, offlineSafety: { ...cached.offlineSafety, recent } });
 }
 
 /**
- * Plan Q3 (Ivana, 17 Dec 2026): a check-in saved without internet that makes "Very low" N days in
- * a row asks 6a at once, from the check-ins kept on the phone. Call after rememberDayRating.
+ * Plan Q3 (Ivana, 17 Dec 2026): a check-in saved without internet that makes "Very low" N times in
+ * a row asks 6a at once, once per streak, from the check-ins kept on the phone. Call after rememberDayRating.
  */
 export function offlineSafetyQuestionDue(storage: Storage, localDate: string): boolean {
   const s = loadCached(storage)?.offlineSafety;
   if (!s || !s.veryLowStreak.askSafetyQuestion) return false;
-  if (loadSafetyAnswers(storage)[localDate]) return false; // Already answered for that day.
-  return veryLowStreakFires(s.recent, localDate, s.veryLowStreak).fired;
+  return veryLowSafetyQuestionDue(s.recent, localDate, s.veryLowStreak, s.lastSafetyQuestionOn);
 }
 
-export function loadSafetyAnswers(storage: Storage): Record<string, SafetyAnswer> {
-  return read<Record<string, SafetyAnswer>>(storage, SAFETY_OUTBOX_KEY) ?? {};
+export function loadSafetyEvents(storage: Storage): Record<string, SafetyEvent> {
+  return read<Record<string, SafetyEvent>>(storage, SAFETY_OUTBOX_KEY) ?? {};
 }
 
-export function queueSafetyAnswer(storage: Storage, localDate: string, answer: SafetyAnswer): void {
-  write(storage, SAFETY_OUTBOX_KEY, { ...loadSafetyAnswers(storage), [localDate]: answer });
+export function queueSafetyEvent(storage: Storage, localDate: string, event: SafetyEvent): void {
+  write(storage, SAFETY_OUTBOX_KEY, { ...loadSafetyEvents(storage), [localDate]: event });
 }
 
-export function removeSafetyAnswer(storage: Storage, localDate: string): void {
-  const box = loadSafetyAnswers(storage);
+export function removeSafetyEvent(storage: Storage, localDate: string): void {
+  const box = loadSafetyEvents(storage);
   delete box[localDate];
   if (Object.keys(box).length === 0) {
     try {

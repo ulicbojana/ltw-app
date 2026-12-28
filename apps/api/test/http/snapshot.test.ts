@@ -81,7 +81,7 @@ describe('POST /v1/snapshot/score', () => {
     const json = (await post(a, input)).json();
     const expected = scoreSnapshot(input as never, content.snapshotRules, content.snapshotSafetyRules);
     expect(json.safety).toEqual(expected.safety);
-    expect(json.safety.personalisationStopped).toBe(true);
+    expect(json.safety.doctorWarning).toBe(true);
   });
 
   it('rejects a body that does not match the schema without echoing values', async () => {

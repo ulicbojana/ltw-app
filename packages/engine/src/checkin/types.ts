@@ -68,9 +68,9 @@ export interface CheckinSafetyRules {
     warning: string;
     dayRatingAtMost: number;
     length: number;
-    streakCounts: 'checkins' | 'calendar_days';
+    withinDays: number;
     askSafetyQuestion: boolean;
-    safetyQuestionEveryTime: boolean;
+    safetyQuestionRepeatDays: number;
   };
   reasonWarnings: ReasonWarningRule[];
   warningRepeatDays: number;
@@ -172,8 +172,8 @@ export interface AfterCheckinInput {
   /** Her check-ins, today's included (any order). */
   history: CheckinRecord[];
   warnings: WarningStateInput[];
-  /** 6a was already answered in today's check-in. */
-  safetyQuestionAnsweredToday: boolean;
+  /** Date of the check-in where she last answered 6a (that she answered, never what). */
+  lastSafetyQuestionOn: LocalDate | null;
   plan: 'free' | 'member';
   /** Membership messages (offers) shown in the last window (brief 6.4 cap). */
   offersInWindow: number;
@@ -208,7 +208,7 @@ export interface AfterCheckinResult {
     checkinRulesVersion: string;
     safetyRulesVersion: string;
     matrixVersion: string;
-    veryLowStreak: { dates: LocalDate[]; fired: boolean };
+    veryLowStreak: { dates: LocalDate[]; fired: boolean; lastSafetyQuestionOn: LocalDate | null };
     reasonWarnings: { warning: string; nights: number; fired: boolean }[];
     patternCounts: Record<string, number>;
     window: { from: LocalDate; to: LocalDate; checkins: number };

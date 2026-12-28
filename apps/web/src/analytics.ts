@@ -28,7 +28,11 @@ export interface AmberShownEvent {
   type: string;
 }
 
-/** A safety screen opened (brief 11.1): 6a, crisis screen, Support, screen 21. */
+/**
+ * A safety screen opened (brief 11.1): 6a, crisis screen, Support, screen 21. Carries no answer.
+ * Before the account exists this is only counted (Ivana, 28 Dec 2026): the events endpoint must
+ * store such an event without any id that could later be tied to her.
+ */
 export interface SafetyRouteEvent {
   name: 'safety_route';
   screen: string;

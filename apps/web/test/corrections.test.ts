@@ -12,7 +12,7 @@ import checkinCopy from '../../../resources/en/checkin.json';
 import fallback from '../../../content/step-fallback.json';
 import checkinRules from '../../../content/checkin-rules.json';
 
-describe('copy corrections (Ivana, 17 Dec 2026)', () => {
+describe('copy corrections (Ivana, 17 and 28 Dec 2026)', () => {
   it('1, 2: screen 23 Harder and No change', () => {
     expect(review.outcomes.harder).toBe(
       "This week was harder. Let's set this step aside and try something else. If things keep getting harder, please talk to your doctor.",
@@ -42,6 +42,11 @@ describe('copy corrections (Ivana, 17 Dec 2026)', () => {
   it('7: screen 16 reminder question', () => {
     expect(app.save.reminderLegend).toBe('Want a gentle reminder to check in?');
     expect(app.save.reminder).toEqual({ morning: 'Morning', evening: 'Evening', none: 'No thanks' });
+  });
+
+  it('8: screen 3 keeps cancer now and corrects only cancer before (Ivana, 28 Dec 2026)', () => {
+    expect(app.safetyCheck.items.cancer_now).toBe("I have cancer, or I'm being treated for it (including hormone treatment)");
+    expect(app.safetyCheck.items.cancer_before).toBe("I've had cancer of the breast, ovary or uterus");
   });
 
   it('9, 10: pattern name, m1, f4 and the danger line', () => {

@@ -22,6 +22,29 @@ describe('migration runner', () => {
     await pg.close();
   });
 
+  it('vault 0004: keeps day 1 of existing rows and removes stored answers to 6a (Ivana, 28 Dec 2026)', async () => {
+    const pg = await newPGlite();
+    const client = pgliteMigrationClient(pg);
+    const migrations = await loadMigrations('vault');
+    await migrate(client, 'vault', migrations.slice(0, 3));
+    const pid = '00000000-0000-4000-8000-000000000001';
+    await pg.exec(`
+      insert into vault_subject (pid) values ('${pid}');
+      insert into snapshot (id, pid, completed_local_date, time_zone, chosen_topic, rules_version, safety_rules_version, payload_enc)
+        values ('${pid}', '${pid}', '2026-12-20', 'Asia/Manila', 'sleep', 'r', 's', '\\x00');
+      insert into safety_event (id, pid, type, screen, safety_content_version) values
+        (gen_random_uuid(), '${pid}', 'safety_question_asked', 'checkin', 's'),
+        (gen_random_uuid(), '${pid}', 'safety_question_answer_yes', 'checkin', 's'),
+        (gen_random_uuid(), '${pid}', 'safety_question_answer_no', 'checkin', 's');`);
+    await migrate(client, 'vault', migrations);
+    expect((await pg.query('select day1_local_date from snapshot')).rows).toEqual([{ day1_local_date: '2026-12-20' }]);
+    const types = (await pg.query<{ type: string }>('select type from safety_event order by type')).rows.map((r) => r.type);
+    expect(types).toEqual(['safety_question_answered', 'safety_question_answered', 'safety_question_asked']);
+    // Still append-only afterwards.
+    await expect(pg.exec(`update safety_event set type = 'x'`)).rejects.toThrow(/append-only/);
+    await pg.close();
+  });
+
   it('refuses to put identity tables into the vault database, and the reverse', async () => {
     const vault = await migratedDb('vault');
     await expect(migrate(pgliteMigrationClient(vault), 'identity', await loadMigrations('identity'))).rejects.toThrow(

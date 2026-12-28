@@ -30,6 +30,11 @@ export function t(key: string, vars: Record<string, string> = {}): string {
   return value.replace(/\{(\w+)\}/g, (_, name: string) => vars[name] ?? `{${name}}`);
 }
 
+/** Whether this optional line exists (for example the small line on an exit). */
+export function hasCopy(key: string): boolean {
+  return typeof lookup(key) === 'string';
+}
+
 /** A list of strings (for example exit questions). */
 export function tList(key: string): string[] {
   const value = lookup(key);

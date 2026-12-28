@@ -64,8 +64,6 @@ export function canContinue(d: SnapshotDraft): boolean {
   switch (d.screen) {
     case 'consent':
       return d.consentHealth && d.age !== undefined;
-    case 'safetyCheck':
-      return d.safetyNone || d.safetyItems.length > 0;
     case 'topic':
       return d.chosenTopic !== undefined;
     case 'safetyQuestion':
@@ -107,8 +105,7 @@ export function scoreRequest(d: SnapshotDraft) {
 
 /**
  * Keeps the decision record that came with the result (plan Q2). The same result shown again keeps
- * the first record, because day 1 is the day she completed the Snapshot, not the day she looked at
- * it again. Changed answers or rules bring a new one.
+ * the first record: the moment she completed the Snapshot, not the moment she looked at it again. Changed answers or rules bring a new one.
  */
 export function withRecord(d: SnapshotDraft, r: ScoreResponse): SnapshotDraft {
   if (!r.record) return d;

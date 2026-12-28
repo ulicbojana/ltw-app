@@ -1,16 +1,16 @@
 {
-  "version": "safety-checkin-0.1.0",
-  "date": "2026-12-15",
+  "version": "safety-checkin-0.2.0",
+  "date": "2026-12-28",
   "status": "PROVISIONAL",
-  "note": "All values in this file are [PROVISIONAL] until the safety reviewer confirms them (brief 8, 12.4). Changes need sign-off from the safety reviewer and Ivana. 'streakCounts' and 'safetyQuestionEveryTime' are NOT in the brief (README check-in questions 23 and 24); the values here are the more cautious reading until the safety reviewer decides.",
+  "note": "All values in this file are [PROVISIONAL] until the safety reviewer confirms them (brief 8, 12.4). Changes need sign-off from the safety reviewer and Ivana. 'veryLowStreak' (Ivana, 28 Dec 2026): the last 'length' check-ins are all Very low and all in the last 'withinDays' days, today included; a day without a check-in does not break the streak. 6a is asked once per streak, and again after 'safetyQuestionRepeatDays' days if the streak goes on. Any better answer starts a new streak.",
   "source": "LTW Developer Brief v1 (unified), section 8.3",
   "veryLowStreak": {
     "warning": "very_low_streak",
     "dayRatingAtMost": 0,
     "length": 3,
-    "streakCounts": "checkins",
+    "withinDays": 7,
     "askSafetyQuestion": true,
-    "safetyQuestionEveryTime": true
+    "safetyQuestionRepeatDays": 7
   },
   "reasonWarnings": [
     { "warning": "toilet_waking", "topic": "sleep", "reason": "needed_toilet", "minWakings": 2, "minNights": 3, "windowDays": 7 },

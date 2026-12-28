@@ -39,6 +39,8 @@ export interface SnapshotTable {
   id: string;
   pid: string;
   completed_local_date: LocalDate;
+  /** Day 1: the day she saved her account on screen 16. */
+  day1_local_date: LocalDate;
   time_zone: string;
   chosen_topic: TopicId;
   rules_version: string;
@@ -182,7 +184,7 @@ export interface VaultDatabase {
 export const vaultColumns = {
   vault_subject: ['pid', 'created_at'],
   data_key: ['pid', 'wrapped_key', 'key_ref', 'created_at'],
-  snapshot: ['id', 'pid', 'completed_local_date', 'time_zone', 'chosen_topic', 'rules_version', 'safety_rules_version', 'payload_enc', 'created_at'],
+  snapshot: ['id', 'pid', 'completed_local_date', 'time_zone', 'chosen_topic', 'rules_version', 'safety_rules_version', 'payload_enc', 'created_at', 'day1_local_date'],
   decision_log: ['id', 'pid', 'kind', 'local_date', 'day_number', 'content_version', 'chosen_card_id', 'fallback_used', 'details_enc', 'created_at'],
   step: ['id', 'pid', 'card_id', 'topic', 'version', 'status', 'start_local_date', 'end_local_date', 'content_version', 'decision_log_id', 'payload_enc', 'created_at', 'updated_at'],
   card_rejection: ['id', 'pid', 'card_id', 'kind', 'local_date', 'created_at'],
