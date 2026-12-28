@@ -11,15 +11,9 @@ import { CheckGroup, ChoiceGroup, ErrorNote, PrimaryButton } from '../components
 
 const opts = (ids: string[], prefix: string) => ids.map((id) => ({ id, label: t(`${prefix}.${id}`) }));
 
-/** Card title from resources (Recommendation Library); a stand-in if the card is not listed yet. */
-export function cardTitle(cardId: string): string {
-  try {
-    const v = t(`checkin.cards.${cardId}`);
-    if (v) return v;
-  } catch {
-    // Not in resources yet.
-  }
-  return t('checkin.cards.unknown');
+/** The card's own answer texts for the first options; default texts (and "It didn't happen") from resources. */
+function cardOptions(q: NonNullable<CheckinForm['cardQuestion']>) {
+  return q.options.map((id, i) => ({ id, label: q.labels?.[i] ?? t(`checkin.cardQuestion.options.${id}`) }));
 }
 
 /** All required questions answered (brief 6.1). The server checks again. */
@@ -51,7 +45,7 @@ export function CheckinScreen(props: {
 }) {
   const { form, answers: a, onChange } = props;
   const set = (patch: Partial<CheckinAnswers>) => onChange(tidyAnswers(form, { ...a, ...patch }));
-  const step = cardTitle(form.cardId);
+  const step = form.cardTitle ?? t('checkin.cards.unknown');
   const topic = form.topic;
   const woke = form.wakings && a.wakings ? form.wakings.options.indexOf(a.wakings) : -1;
   const showReasons = !form.wakings || woke >= form.wakings.reasonsFromValue;
@@ -106,9 +100,9 @@ export function CheckinScreen(props: {
         )}
         {form.cardQuestion && (
           <ChoiceGroup
-            legend={t('checkin.cardQuestion.question', { step })}
+            legend={form.cardQuestion.question}
             name="cardAnswer"
-            options={opts(form.cardQuestion.options, 'checkin.cardQuestion.options')}
+            options={cardOptions(form.cardQuestion)}
             value={a.cardAnswer ?? undefined}
             onChange={(v) => set({ cardAnswer: v })}
           />

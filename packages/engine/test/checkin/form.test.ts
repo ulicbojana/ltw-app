@@ -10,7 +10,6 @@ import {
   localDateIn,
   RulesError,
   parseCheckinRules,
-  parseCardCatalog,
   validateCheckin,
 } from '../../src/index.js';
 import rulesJson from '../../../../content/checkin-rules.json';
@@ -49,13 +48,6 @@ describe('rules files', () => {
     expect(matrix.topics.focus.find((r) => r.id === 'not_sure')?.countsAsReason).toBe(false);
     expect(matrix.topics.sleep.find((r) => r.id === 'felt_hot')?.countsAsReason).toBe(true);
   });
-
-  it('reads a card catalog', () => {
-    expect(parseCardCatalog({ cards: [{ id: 'X', themes: ['mood'], checkWhen: 'day3', na: true }] })).toEqual([
-      { id: 'X', themes: ['mood'], checkWhen: 'day3', opts: null, na: true },
-    ]);
-    expect(() => parseCardCatalog([{ id: 'X', themes: ['mood'], checkWhen: 'day2' }])).toThrow(RulesError);
-  });
 });
 
 describe('card question timing (brief 6.2)', () => {
@@ -92,7 +84,7 @@ describe('checkinForm (brief 6.1)', () => {
     expect(f.reasons).toContain('felt_hot');
     expect(f.otherTopics).toEqual(['mood', 'focus', 'body']);
     expect(f.extras).toEqual(['unusual_bleeding']);
-    expect(f.cardQuestion).toEqual({ timing: 'next', options: ['easier', 'same', 'harder'] });
+    expect(f.cardQuestion).toEqual({ timing: 'next', options: ['easier', 'same', 'harder'], question: 'Test question?', labels: null });
     expect(f.triedWhen).toBe('yesterday');
   });
 

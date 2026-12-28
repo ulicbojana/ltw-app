@@ -1,4 +1,4 @@
-import type { Answer, FramedTopic, SnapshotSafety, StatementId, TopicId } from '@ltw/engine';
+import type { Answer, FramedTopic, SnapshotSafety, StatementId, StepDecision, StepVersion, TopicId } from '@ltw/engine';
 
 /**
  * What each encrypted vault column holds. These are stored as JSON inside a sealed
@@ -55,11 +55,13 @@ export interface SnapshotDecisionDetails {
 export interface StepDecisionDetails {
   /** sha256 of the canonical engine input, so a replay can prove "same inputs". */
   inputsDigest: string;
-  candidates: { cardId: string; points: Record<string, number>; total: number }[];
-  filtered: { cardId: string; filter: string }[];
-  tieBreak: string[];
-  reasonKey: string | null;
-  version: 'lighter' | 'standard' | 'next' | null;
+  /** Cards that passed the filters with their points, best first; the first one was chosen. */
+  candidates: StepDecision['log']['candidates'];
+  /** Cards in play that were removed, and by which filters. */
+  filtered: StepDecision['log']['filtered'];
+  tie: StepDecision['log']['tie'];
+  reasonKey: string;
+  version: StepVersion;
 }
 
 /**
@@ -79,7 +81,7 @@ export interface RuleDecisionDetails {
 
 /** step.payload_enc. */
 export interface StepPayload {
-  /** "Chosen for you because…" (brief 5.4), as a resource key. */
+  /** "Chosen for you because…" (brief 5.4): `statement:s1`, `topic:sleep`, `diary:felt_hot`, `time` or `fallback`. */
   reasonKey: string;
   /** Review outcome that ended the step, if any (brief 7.1). */
   outcome: string | null;

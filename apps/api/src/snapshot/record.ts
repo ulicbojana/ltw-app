@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
 import type { SnapshotInput, SnapshotResult } from '@ltw/engine';
 import type { AuthKeys } from '../auth/keys.js';
+import type { StepRecord } from '../step/service.js';
 
 /**
  * Decision record of a Snapshot result (plan Q2, Ivana 17 Dec 2026). The server stores nothing
@@ -17,6 +18,8 @@ export interface SnapshotRecord {
   completedAt: Date;
   inputsDigest: string;
   result: SnapshotResult;
+  /** The step she was shown, with its own digest; null when no step was asked for. */
+  step: StepRecord | null;
 }
 
 const PREFIX = 'v1.';

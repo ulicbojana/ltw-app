@@ -1,7 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  checkStepContent,
   parseCardCatalog,
   parseCheckinRules,
   parseCheckinSafetyRules,
@@ -10,7 +12,9 @@ import {
   parseSnapshotOptions,
   parseSnapshotRules,
   parseSnapshotSafetyRules,
-  type CardMeta,
+  parseStepFallback,
+  parseStepRules,
+  type Card,
   type CheckinRules,
   type CheckinSafetyRules,
   type EntryRules,
@@ -18,6 +22,8 @@ import {
   type SnapshotOptions,
   type SnapshotRules,
   type SnapshotSafetyRules,
+  type StepFallback,
+  type StepRules,
 } from '@ltw/engine';
 import { z } from 'zod';
 import type { ConsentVersions } from '../auth/service.js';
@@ -38,11 +44,14 @@ export interface ApiContent {
   checkinSafetyRules: CheckinSafetyRules;
   /** Reason -> card matrix (brief 5.6). */
   reasonMatrix: ReasonMatrix;
-  /**
-   * Card catalog (brief 5.1, card JSON). `content/cards.json` is not in the repo yet: the card
-   * JSON has not been delivered. Without it the check-in still works, without the card question.
-   */
-  cards: CardMeta[];
+  /** The cards (brief 5.1), in library order: Ivana's JSON file as it is. */
+  cards: Card[];
+  /** Made from the content of cards.json, so a replaced file always gets a new version. */
+  cardsVersion: string;
+  /** How a card is picked (brief 5.2-5.5). */
+  stepRules: StepRules;
+  /** The step when no card passes (brief 5.4). */
+  stepFallback: StepFallback;
 }
 
 const versionList = z.array(z.string().min(1).max(64)).min(1);
@@ -75,16 +84,24 @@ export function loadContent(dir: string = defaultContentDir): ApiContent {
   const checkinRules = parseCheckinRules(read('checkin-rules.json'));
   const reasonMatrix = parseReasonMatrix(read('reason-matrix.json'));
   const checkinSafetyRules = parseCheckinSafetyRules(read('safety-checkin.json'), checkinRules, reasonMatrix);
-  const cards = existsSync(join(dir, 'cards.json')) ? parseCardCatalog(read('cards.json')) : [];
-  return { snapshotRules, snapshotSafetyRules, snapshotOptions, entryRules, consentVersions, checkinRules, checkinSafetyRules, reasonMatrix, cards };
-}
-
-/**
- * Stand-in cards for local development only (infra/dev/cards.fixture.json): the four fallback
- * cards named in brief 5.4, with made-up timings. Never used in production or in content.
- */
-export const devCardsFixture = fileURLToPath(new URL('../../../../infra/dev/cards.fixture.json', import.meta.url));
-
-export function loadDevCards(file: string = devCardsFixture): CardMeta[] {
-  return parseCardCatalog(JSON.parse(readFileSync(file, 'utf8')));
+  const rawCards = read('cards.json');
+  const cards = parseCardCatalog(rawCards);
+  const cardsVersion = `cards-${createHash('sha256').update(JSON.stringify(rawCards)).digest('hex').slice(0, 12)}`;
+  const stepRules = parseStepRules(read('step-rules.json'));
+  const stepFallback = parseStepFallback(read('step-fallback.json'));
+  checkStepContent({ cards, stepRules, stepFallback, reasonMatrix, snapshotRules, snapshotOptions, checkinRules });
+  return {
+    snapshotRules,
+    snapshotSafetyRules,
+    snapshotOptions,
+    entryRules,
+    consentVersions,
+    checkinRules,
+    checkinSafetyRules,
+    reasonMatrix,
+    cards,
+    cardsVersion,
+    stepRules,
+    stepFallback,
+  };
 }

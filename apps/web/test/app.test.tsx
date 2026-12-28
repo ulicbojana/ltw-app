@@ -42,6 +42,7 @@ const sleepForm: CheckinForm = {
   dayNumber: 2,
   topic: 'sleep',
   cardId: 'C06',
+  cardTitle: 'Breathe slowly',
   triedWhen: 'yesterday',
   dayRating: ['very_low', 'low', 'ok', 'good', 'very_good'],
   tried: ['yes', 'partly', 'no'],
@@ -50,7 +51,7 @@ const sleepForm: CheckinForm = {
   topicOptions: ['awful', 'poor', 'ok', 'good'],
   wakings: { options: ['no', 'once', 'a_few_times', 'many_times'], reasonsFromValue: 1 },
   reasons: ['felt_hot', 'mind_busy', 'bad_dream', 'needed_toilet', 'aches_discomfort', 'someone_something_else', 'not_sure'],
-  cardQuestion: { timing: 'next', options: ['easier', 'same', 'harder'] },
+  cardQuestion: { timing: 'next', options: ['easier', 'same', 'harder'], question: 'Last night, did you feel calmer?', labels: ['Calmer', 'Same', 'More restless'] },
   otherTopics: ['mood', 'focus', 'body'],
   otherTopicOptions: { mood: ['low', 'up_and_down', 'steady', 'good'], focus: ['hard', 'patchy', 'ok', 'good'], body: ['hard', 'uncomfortable', 'ok', 'good'] },
   extras: ['unusual_bleeding'],
@@ -66,6 +67,8 @@ const score: ScoreResponse = {
   unanswered: [],
   pattern: 'stretched_thin',
   links: ['not_yourself_and_doubting'],
+  framedTopic: { topic: 'mood' },
+  step: null,
   record: 'v1.sealed-1',
 };
 
@@ -482,6 +485,7 @@ describe('screen 16 and sign-in (brief 9.4)', () => {
     expect(api.saveSnapshot).toHaveBeenCalledWith('access-1', {
       consentTicket: 'tk',
       record: 'v1.sealed-0',
+      rejected: [],
       chosenTopic: 'mood',
       answers: { m1: 'often' },
       roles: ['none'],
@@ -804,7 +808,7 @@ describe('daily check-in (screens 19-21; brief 6.1, 8.3, 8.4)', () => {
     await signedInAccount(api);
     click(t('checkin.open'));
     await waitFor(() => expect(heading()).toBe(t('checkin.title')));
-    expect(screen.getByText(t('checkin.tried.question', { step: t('checkin.cards.C06') }))).toBeTruthy();
+    expect(screen.getByText(t('checkin.tried.question', { step: 'Breathe slowly' }))).toBeTruthy();
     // Reasons appear only after she woke at least once.
     expect(screen.queryByText(t('checkin.reasons.question.sleep'))).toBeNull();
     click(t('checkin.save'));

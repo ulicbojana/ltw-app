@@ -1,0 +1,26 @@
+{
+  "version": "step-rules-1.0.0",
+  "date": "2026-12-28",
+  "source": "LTW Developer Brief v1 (unified), sections 4.5, 5.2-5.5; Recommendation Library v7",
+  "note": "How the step engine picks a card. Data, not code (CLAUDE.md rule 3). The cards are in content/cards.json, the reason -> card matrix in content/reason-matrix.json, the fallback in content/step-fallback.json. Ties always resolve by lower effort, then fewer minutes, then the order in cards.json (brief 5.3).",
+  "points": {
+    "topic": 3,
+    "topicSignal": { "atLeast": "often", "points": 1 },
+    "matrixPlace": [5, 4, 3, 2],
+    "energyEffort": { "low": { "1": 1, "2": -1 } }
+  },
+  "reasonStatementAtLeast": "often",
+  "lighterWhenEnergy": ["low"],
+  "triedRemoves": {
+    "outcomes": ["no_change", "worse", "too_hard"],
+    "cards": {
+      "sleep_routine": ["C01", "C05"],
+      "breathing": ["C06", "C07", "N9"],
+      "less_coffee": ["C10"],
+      "moved_more": ["C18", "N6", "C17"],
+      "writing": ["C02", "C03"],
+      "talked_close": ["C19"]
+    }
+  },
+  "treatmentNoteFor": ["hrt", "hormonal_contraception", "mood_sleep_medicines", "thyroid"]
+}

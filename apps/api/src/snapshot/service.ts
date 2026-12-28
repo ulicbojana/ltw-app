@@ -2,19 +2,17 @@ import { randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import {
   localDateIn,
-  snapshotChecks,
   validateSnapshotExtras,
   type SnapshotExtras,
   type SnapshotInput,
   type SnapshotOptions,
-  type SnapshotRules,
-  type SnapshotSafetyRules,
 } from '@ltw/engine';
 import { checkSaveConsent, type AuthDeps } from '../auth/service.js';
 import type { VaultDatabase } from '../db/vault/schema.js';
 import type { SnapshotPayload } from '../db/vault/payloads.js';
 import { seal } from '../db/vault/crypto.js';
 import { DataKeyGoneError, type VaultKeyring } from '../db/vault/keyring.js';
+import { firstStepDigest, pickFirstStep, quietPlaceAnswer, reasonKey, type FirstStepContent, type RejectedCard, type StepAnswers } from '../step/service.js';
 import { openSnapshotRecord, snapshotInputsDigest, snapshotRecordKey } from './record.js';
 
 /**
@@ -29,7 +27,7 @@ export interface SnapshotSaveDeps {
   auth: AuthDeps;
   vault: Kysely<VaultDatabase>;
   keyring: VaultKeyring;
-  content: { snapshotRules: SnapshotRules; snapshotSafetyRules: SnapshotSafetyRules; snapshotOptions: SnapshotOptions };
+  content: FirstStepContent & { snapshotOptions: SnapshotOptions };
 }
 
 export interface SnapshotSaveInput {
@@ -39,6 +37,10 @@ export interface SnapshotSaveInput {
   record: string;
   input: SnapshotInput;
   extras: SnapshotExtras;
+  /** Cards she turned down on the result (brief 5.5). */
+  rejected: RejectedCard[];
+  /** No step in this session (6a "Yes" with the `result_without_step` setting, brief 8.2). */
+  withoutStep: boolean;
 }
 
 export class SnapshotSaveError extends Error {
@@ -69,8 +71,15 @@ export async function saveSnapshot(deps: SnapshotSaveDeps, pid: string, s: Snaps
     throw new SnapshotSaveError('record_invalid', 'The decision record does not match the answers');
   }
   validateSnapshotExtras(s.extras, deps.content.snapshotOptions);
-  // Quiet place counts only when the question applied (brief 4.5).
-  const { askQuietPlace } = snapshotChecks(s.input, deps.content.snapshotRules, deps.content.snapshotSafetyRules);
+
+  // The first step: the one she saw on the result. Without one in the record (a Snapshot finished
+  // before the step engine existed) it is picked now.
+  const rejected = s.rejected.filter((r, i) => s.rejected.findIndex((x) => x.cardId === r.cardId) === i);
+  const stepAnswers: StepAnswers = { ...s.extras, rejected };
+  if (!s.withoutStep && record.step && record.step.inputsDigest !== firstStepDigest(s.input, stepAnswers, deps.content)) {
+    throw new SnapshotSaveError('record_invalid', 'The decision record does not match the answers');
+  }
+  const step = s.withoutStep ? null : (record.step ?? pickFirstStep(s.input, stepAnswers, deps.content));
 
   // Day 1 is the day she completed the Snapshot (CLAUDE.md rule 1), not the day she opened the link.
   const user = await deps.auth.db.selectFrom('app_user').select('time_zone').where('pid', '=', pid).executeTakeFirstOrThrow();
@@ -83,7 +92,7 @@ export async function saveSnapshot(deps: SnapshotSaveDeps, pid: string, s: Snaps
     periods: s.extras.periods,
     treatments: s.extras.treatments,
     tried: s.extras.tried,
-    fitsLife: { ...s.extras.fitsLife, quietPlace: askQuietPlace ? s.extras.fitsLife.quietPlace : null },
+    fitsLife: { ...s.extras.fitsLife, quietPlace: quietPlaceAnswer(s.input, s.extras.fitsLife.quietPlace, deps.content) },
     topicScores: result.topicScores,
     areaWords: result.areaWords,
     herWords: result.herWords,
@@ -92,7 +101,7 @@ export async function saveSnapshot(deps: SnapshotSaveDeps, pid: string, s: Snaps
     links: result.links,
     framedTopic: result.framedTopic,
     safety: result.safety,
-    rejectedBeforeSave: [],
+    rejectedBeforeSave: rejected,
   };
 
   try {
@@ -136,6 +145,53 @@ export async function saveSnapshot(deps: SnapshotSaveDeps, pid: string, s: Snaps
           }),
         })
         .execute();
+      if (rejected.length > 0) {
+        await tx
+          .insertInto('card_rejection')
+          .values(rejected.map((r) => ({ id: randomUUID(), pid, card_id: r.cardId, kind: r.kind, local_date: day1 })))
+          .execute();
+      }
+      if (step) {
+        // The step starts on day 1 (Ivana, 28 Dec 2026), so the card question counts from there.
+        const { decision, contentVersion, inputsDigest } = step;
+        const decisionId = randomUUID();
+        await tx
+          .insertInto('decision_log')
+          .values({
+            id: decisionId,
+            pid,
+            kind: 'first_step',
+            local_date: day1,
+            day_number: 1,
+            content_version: contentVersion,
+            chosen_card_id: decision.cardId,
+            fallback_used: decision.fallback,
+            details_enc: seal(key, { table: 'decision_log', pid }, {
+              inputsDigest,
+              candidates: decision.log.candidates,
+              filtered: decision.log.filtered,
+              tie: decision.log.tie,
+              reasonKey: reasonKey(decision),
+              version: decision.version,
+            }),
+          })
+          .execute();
+        await tx
+          .insertInto('step')
+          .values({
+            id: randomUUID(),
+            pid,
+            card_id: decision.cardId,
+            topic: s.input.chosenTopic,
+            version: decision.version,
+            status: 'active',
+            start_local_date: day1,
+            content_version: contentVersion,
+            decision_log_id: decisionId,
+            payload_enc: seal(key, { table: 'step', pid }, { reasonKey: reasonKey(decision), outcome: null }),
+          })
+          .execute();
+      }
     });
   } catch (err) {
     // Sent twice at the same time (two tabs): the other one won.

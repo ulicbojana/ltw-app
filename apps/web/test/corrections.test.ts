@@ -8,7 +8,7 @@ import snapshot from '../../../resources/en/snapshot.json';
 import review from '../../../resources/en/review.json';
 import step from '../../../resources/en/step.json';
 import notifications from '../../../resources/en/notifications.json';
-import checkinCopy from '../../../resources/en/checkin.json';
+import cards from '../../../content/cards.json';
 import fallback from '../../../content/step-fallback.json';
 import checkinRules from '../../../content/checkin-rules.json';
 
@@ -26,8 +26,7 @@ describe('copy corrections (Ivana, 17 Dec 2026)', () => {
     expect(fallback.byTopic).toEqual({ sleep: 'C06', mood: 'N1', focus: 'N5', body: 'C17' });
     expect(fallback.cardVersion).toBe('lighter');
     expect(step.fallbackIntro).toBe("This is a gentle place to start. We'll suggest more as your diary grows.");
-    const titles = checkinCopy.cards as Record<string, string>;
-    expect(Object.values(fallback.byTopic).map((id) => titles[id])).toEqual([
+    expect(Object.values(fallback.byTopic).map((id) => cards.find((c) => c.id === id)?.title)).toEqual([
       'Breathe slowly',
       'Come back to the moment',
       'Planned short breaks',

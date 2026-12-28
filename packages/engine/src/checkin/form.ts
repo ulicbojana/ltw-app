@@ -32,7 +32,7 @@ export class CheckinInputError extends Error {
  */
 export function cardQuestionDue(step: StepContext, today: LocalDate, rules: CheckinRules): CardQuestionTiming | null {
   const card = step.card;
-  if (!card || !card.checkWhen || card.checkWhen === 'week') return null;
+  if (!card || card.checkWhen === 'week') return null;
   if (step.answeredTimings.includes(card.checkWhen)) return null;
   const target = addDays(step.startLocalDate, rules.cardQuestion.offsetDays[card.checkWhen]);
   const late = daysBetween(target, today);
@@ -51,15 +51,16 @@ export function checkinForm(
   const card = step.card;
   let cardQuestion: CheckinForm['cardQuestion'] = null;
   if (timing && card) {
-    const options = [...(card.opts ?? rules.cardQuestion.defaultOptions)];
+    const options = [...rules.cardQuestion.defaultOptions];
     if (card.na) options.push(rules.cardQuestion.didntHappenOption);
-    cardQuestion = { timing, options };
+    cardQuestion = { timing, options, question: card.check, labels: card.opts };
   }
   return {
     localDate: today,
     dayNumber: dayNumber(input.day1, today),
     topic,
     cardId: step.cardId,
+    cardTitle: card?.title ?? null,
     triedWhen: rules.triedLastNightCards.cardIds.includes(step.cardId) ? 'last_night' : 'yesterday',
     dayRating: rules.dayRating,
     tried: rules.tried,

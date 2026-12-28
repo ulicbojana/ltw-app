@@ -63,7 +63,11 @@ export function parseSnapshotOptions(raw: unknown): SnapshotOptions {
 /** Throws SnapshotInputError; messages name the field only, never what she answered. */
 export function validateSnapshotExtras(x: SnapshotExtras, options: SnapshotOptions): void {
   if (!options.periods.ids.includes(x.periods)) throw new SnapshotInputError('Unknown option for periods');
+  validateStepAnswers(x, options);
+}
 
+/** Screens 9b, 10 and 11: the answers the step engine needs (brief 5). */
+export function validateStepAnswers(x: Omit<SnapshotExtras, 'periods'>, options: SnapshotOptions): void {
   const { treatments } = x;
   if (treatments.length === 0) throw new SnapshotInputError('treatments needs at least one option');
   if (!treatments.every((id) => options.treatments.ids.includes(id))) throw new SnapshotInputError('Unknown option in treatments');

@@ -76,13 +76,16 @@ export interface CheckinSafetyRules {
   warningRepeatDays: number;
 }
 
-/** The structured fields of a card that the check-in needs (brief 5.1; JSON field names). */
+/** The fields of a card that the check-in needs (brief 5.1; JSON field names). The whole card is `Card` in ../step. */
 export interface CardMeta {
   id: string;
+  title: string;
   themes: TopicId[];
   /** Card question timing. */
-  checkWhen: CardQuestionTiming | null;
-  /** Answer options; null = default Easier · Same · Harder. */
+  checkWhen: CardQuestionTiming;
+  /** The card question. */
+  check: string;
+  /** Answer texts, better first; null = default Easier · Same · Harder. Answers are stored by position, not by text. */
   opts: string[] | null;
   /** Also offers "It didn't happen". */
   na: boolean;
@@ -105,6 +108,8 @@ export interface CheckinForm {
   dayNumber: number;
   topic: TopicId;
   cardId: string;
+  /** From the card data; null when the card is no longer in the catalog. */
+  cardTitle: string | null;
   /** "yesterday", or "last night" for evening and night cards. */
   triedWhen: 'yesterday' | 'last_night';
   dayRating: string[];
@@ -115,7 +120,11 @@ export interface CheckinForm {
   /** Sleep only (required there). */
   wakings: { options: string[]; reasonsFromValue: number } | null;
   reasons: string[];
-  cardQuestion: { timing: CardQuestionTiming; options: string[] } | null;
+  /**
+   * `options` are ids (cardQuestion.defaultOptions, then "It didn't happen"); `labels` are the
+   * card's own answer texts for the first ones, or null for the default texts.
+   */
+  cardQuestion: { timing: CardQuestionTiming; options: string[]; question: string; labels: string[] | null } | null;
   /** "Anything else today?": topics other than hers, then extras (Unusual bleeding). */
   otherTopics: TopicId[];
   /** The one short question of each other topic (same answers as the topic question). */

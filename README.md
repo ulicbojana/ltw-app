@@ -159,7 +159,7 @@ After the account is created on screen 16 (not screens 17 or 18: in the brief th
 | What | Where |
 |---|---|
 | Rules (questions, option ids, card-question timing, pattern and offer cap) | `content/checkin-rules.json` |
-| Reason -> card matrix (brief 5.6, also for the step engine later) | `content/reason-matrix.json` |
+| Reason -> card matrix (brief 5.6, also read by the step engine) | `content/reason-matrix.json` |
 | Safety thresholds while she uses the app **[PROVISIONAL]** | `content/safety-checkin.json` (changes need the safety reviewer and Ivana) |
 | Engine (pure): form, answer check, card question, safety, patterns | `packages/engine/src/checkin/` |
 | API and storage (vault, sealed answers) | `apps/api/src/checkin/service.ts`, `apps/api/src/http/checkin.ts` |
@@ -174,14 +174,14 @@ After the account is created on screen 16 (not screens 17 or 18: in the brief th
 | `GET /v1/warnings`, `POST /v1/warnings/{id}/close` | Warnings stay in the account until she closes them (8.3). |
 | `POST /v1/unusual` | Screen 21 (8.4). Stores a `safety_event` only. |
 
-- **No real step yet.** Day 1 comes from the vault `snapshot` row and the topic and card from her active `step`. The Snapshot is stored on screen 16, but the step engine (brief 5) is not built and the card JSON is missing, so nothing writes the step. To try the check-in locally: sign up through screen 16, then `npm run dev:seed-step -w @ltw/api -- --email you@example.com --topic sleep` (local only; refuses in production).
-- **No card JSON yet.** `content/cards.json` (brief source 4) has not been delivered. Without it there is no card question. Outside production the API uses `infra/dev/cards.fixture.json` (the four fallback cards from brief 5.4, with made-up timings).
+- Day 1, the topic and the card come from the vault rows written on screen 16 (see "First step" below). To try a later day without waiting: `npm run dev:seed-step -w @ltw/api -- --email you@example.com --topic sleep` (local only; replaces the step with a test one).
+- The card title, the card question and its answer texts come from `content/cards.json` with the form. Her answer is stored by position (`easier`, `same`, `harder` = better, same, worse), so card texts can change without touching stored answers.
 - Answers are sealed in the vault with her data key; only date, day number, topic, step and ids are in clear. Every warning, 6a question and screen-21 report is a `safety_event`. Every rule message (safety, pattern, offer) writes a `decision_log` row with what was counted and the content versions.
 - Membership offer after a pattern: free users only, at most 2 in any 7 days (counts every `offer_event`). The offer screen (17) is not built, so screen 20 shows only the offer line.
 - Time zone (plan Q6, Ivana 17 Dec 2026): her days count in the zone where she did the Snapshot (`dayTimeZone` in `content/checkin-rules.json`; `phone` switches to the phone's zone). Each check-in also stores the zone the phone reported (`checkin.reported_time_zone`, vault migration 0002), so that switch stays possible. `GET /v1/checkin/today` returns `dayTimeZone`, and an offline check-in is dated in it.
 - Offline: the check-in opens from the last form kept on the phone, is saved in `ltw.checkinOutbox.v1`, and is sent on the `online` event or the next app start. A resend edits the same day (acceptance 12.1 #6). Background Sync in the service worker is not used yet.
 - Vault connection: `VAULT_DATABASE_URL` in `.env` (and `VAULT_LOCAL_MASTER_KEY`, or the fixed development key). Production does not start with a vault until the key service is chosen (plan 7).
-- Not built yet: new step for a member after a pattern (needs the step engine), "other topic 3+ times" (weekly review), the review-based warnings, the reminder sender and the 36-hour reminder link.
+- Not built yet: new step for a member after a pattern (the engine can score it, see step question K3), "other topic 3+ times" (weekly review), the review-based warnings, the reminder sender and the 36-hour reminder link.
 
 ### Open questions from the check-in (not decided here; raise in the shared channel)
 
@@ -196,12 +196,40 @@ After the account is created on screen 16 (not screens 17 or 18: in the brief th
 27. **Late offline check-ins and editing past days.** Now any date from day 1 to today is accepted (a check-in made offline can arrive days later). The brief only says the same day edits. **Open** (Ivana).
 28. **Safety route for a check-in made offline** (plan Q3). Answered by Ivana (17 Dec 2026): the phone checks "Very low" N days in a row itself and asks 6a at once, also offline. Built: the rule values and her last day ratings come with `GET /v1/checkin/today`; an offline 6a answer is sent right after its check-in syncs, so 6a is not asked twice.
 29. **After "Yes" on 6a in the check-in** the crisis screen opens and nothing else from that check-in follows (pattern, offer). **Open** (safety reviewer, Ivana).
-30. **Card JSON and Recommendation Library v7 are not in the repo** (brief sources 3 and 4). Needed for card titles, `checkWhen`, `opts`, `na`, and for the step engine. **Open** (Ivana).
+30. **Card JSON and Recommendation Library v7.** Received 28 Dec 2026: `content/cards.json`, see "First step".
 31. **Copy:** every check-in string not quoted from the brief is `[PLACEHOLDER]` (including the warning for "Very low" 3 days, screen 21 title and the card question wording). **Open** (Screen Copy).
 
 ### Open question from saving the Snapshot
 
 32. **Saving days after completing.** If she finishes the Snapshot on Monday and saves on Thursday, day 1 is Monday (brief: day 1 is the day she completes the Snapshot), so she starts on day 4 with three days missed. **Open** whether that is wanted (Ivana).
+
+## First step (screens 12, 13, 14; brief 5)
+
+| What | Where |
+|---|---|
+| The 31 cards, exactly Ivana's JSON file | `content/cards.json` |
+| Points, screen-10 removals, lighter-version rule, treatment-note triggers | `content/step-rules.json` |
+| Reason -> card matrix, fallback cards | `content/reason-matrix.json`, `content/step-fallback.json` |
+| Engine (pure): `selectStep`, `cardView`, checks between the files | `packages/engine/src/step/` |
+| Picking with the result, storing on saving | `apps/api/src/step/service.ts`, `apps/api/src/snapshot/service.ts` |
+| Card, "Not for me right now", "Change what matters first" | `apps/web/src/screens/step.tsx`, copy in `resources/en/step.json` |
+
+- **Replacing the card text:** overwrite `content/cards.json` with Ivana's new file and run `npm test`. The server refuses to start if the file is broken (missing field, unknown statement, a card the matrix needs is gone). The version is made from the file's content, so every change gets a new one.
+- `POST /v1/snapshot/score` takes an optional `step` part (9b, 10, 11 and the cards she turned down) and returns the card. Nothing is stored; the decision travels in the sealed record. Without `step` (after 6a "Yes") there is no step.
+- `POST /v1/snapshot` stores the step she saw: `step` (starts on day 1), a `decision_log` row of kind `first_step` (points of every candidate, which filter removed what, what decided a tie, content version), and `card_rejection`. `withoutStep: true` stores none.
+- `selectStep` also takes a diary reason, families without change and the current step (one routine for every step, brief 5), but only the first step is wired up. New steps for members and steps after a review are not built.
+- Not built on screen 12: the "Plan" lines (Tonight/Today, Each day, Day 7), because they need question 21. Screen 13 shows the topics without the subtitles from screen 4.
+
+### Open questions from the step engine (for Ivana)
+
+- **K1. The fallback card can be one she already turned down.** Example: topic Body, "Moved more" and "Breathing" did not help. After she turns down two cards she gets C17 (Three gentle stretches), which screen 10 removed. Built word for word from brief 5.4. **Open.**
+- **K2. Treatment note.** Brief 5.5: on the card, only for the 10 `medNote` cards. Screen Copy v5.1: on the result whenever she ticked a treatment. Built as the brief says. **Open.**
+- **K3. Step from the diary.** Brief 5.3 scores the matrix place together with other points, so the first card in the matrix does not always win; brief 6.4 and the Library say "the first card in the matrix". The Library and Screen Copy also say 3 of 4 days, the brief 3 times in 7 days (built). Needed before new steps for members. **Open.**
+- **K4. C17 never wins as a first step in Body** unless C07 is removed: C07 answers the same statement, has the same effort and minutes, and comes earlier in the library. **Open** whether that is intended.
+- **K5. Lighter version.** Only the steps have a lighter text. "When" stays and can contradict it (C01: "30 minutes before bed" next to "Ten minutes before bed"). Extra blocks are hidden in the lighter version. **Open.**
+- **K6. "Chosen for you because…"** has no text for each reason. Placeholders in `resources/en/step.json` (`reason.*`, also the labels `when` and `need`). **Open.**
+- **K7. "Good to know": safety or practical.** The Library keeps safety notes visible and puts practical ones behind a tap; the JSON does not say which is which. All are visible now. **Open.**
+- **K8. Reasons on screen 14** are not used or stored: no source says what they change. **Open.**
 
 ## Data model (plan section 4)
 
