@@ -135,7 +135,8 @@ describe('POST /v1/snapshot (screen 16, plan Q2)', () => {
     const payload = open(key, { table: 'snapshot', pid }, snap.payload_enc);
     expect(payload).toMatchObject({ ...EXTRAS, answers: INPUT.answers, roles: INPUT.roles, topicScores: expected.topicScores, pattern: expected.pattern });
 
-    const logs = await vault.selectFrom('decision_log').selectAll().execute();
+    // The first step has its own record: first-step.test.ts.
+    const logs = await vault.selectFrom('decision_log').selectAll().where('kind', '=', 'snapshot').execute();
     expect(logs).toHaveLength(1);
     expect(logs[0]).toMatchObject({ pid, kind: 'snapshot', local_date: today, day_number: 1, content_version: content.snapshotRules.version });
     expect(open(key, { table: 'decision_log', pid }, logs[0]!.details_enc)).toMatchObject({
@@ -178,7 +179,8 @@ describe('POST /v1/snapshot (screen 16, plan Q2)', () => {
     expect(both.map((r) => r.statusCode)).toEqual([200, 200]);
     expect((await post('/v1/snapshot', body, token)).json()).toEqual({ stored: true, alreadySaved: true });
     expect(await vault.selectFrom('snapshot').select('id').execute()).toHaveLength(1);
-    expect(await vault.selectFrom('decision_log').select('id').execute()).toHaveLength(1);
+    expect((await vault.selectFrom('decision_log').select('kind').execute()).map((l) => l.kind).sort()).toEqual(['first_step', 'snapshot']);
+    expect(await vault.selectFrom('step').select('id').execute()).toHaveLength(1);
   });
 
   it('refuses a record that was changed or belongs to other answers', async () => {

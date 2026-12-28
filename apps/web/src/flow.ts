@@ -5,7 +5,7 @@
  */
 import { optionIds } from './copy.js';
 import { PREFER_NOT_TO_SAY_FOR, ROLE_NONE_ID, STATEMENTS, topicOrder, TRIED_WITHOUT_OUTCOME } from './rules.js';
-import type { SnapshotSaveBody } from './api.js';
+import type { ScoreBody, SnapshotSaveBody } from './api.js';
 import type { ScoreResponse, ScreenId, SnapshotDraft, TopicId } from './types.js';
 
 export function emptyDraft(): SnapshotDraft {
@@ -19,6 +19,7 @@ export function emptyDraft(): SnapshotDraft {
     roles: [],
     medicines: [],
     tried: {},
+    rejected: [],
   };
 }
 
@@ -100,9 +101,23 @@ export function answerOptions(statement: string): string[] {
   return PREFER_NOT_TO_SAY_FOR.includes(statement) ? [...scale, 'preferNotToSay'] : scale;
 }
 
-/** Body for POST /v1/snapshot/score. Only what the engine needs; 9b, 10, 11 are sent on saving (16). */
-export function scoreRequest(d: SnapshotDraft) {
-  return { chosenTopic: d.chosenTopic!, answers: d.answers, roles: d.roles };
+const scoringAnswers = (d: SnapshotDraft) => ({ chosenTopic: d.chosenTopic!, answers: d.answers, roles: d.roles });
+
+const fitsLife = (d: SnapshotDraft) => ({ minutes: Number(d.time), energy: d.energy!, quietPlace: d.quietPlace === undefined ? null : d.quietPlace === 'yes' });
+
+/**
+ * Body for POST /v1/snapshot/score. `step` (9b, 10, 11 and the cards she turned down) asks for a
+ * first step too; it is left out after 6a "Yes" (no step in this session, brief 8.2).
+ */
+export function scoreRequest(d: SnapshotDraft): ScoreBody {
+  const base = scoringAnswers(d);
+  if (d.personalisationStoppedThisSession || !d.time || !d.energy || d.medicines.length === 0) return base;
+  return { ...base, step: { treatments: d.medicines, tried: d.tried, fitsLife: fitsLife(d), rejected: d.rejected } };
+}
+
+/** Turns a card down (brief 5.5). */
+export function rejectCard(d: SnapshotDraft, cardId: string, kind: 'tried_before' | 'not_for_me'): SnapshotDraft {
+  return { ...d, rejected: [...d.rejected.filter((r) => r.cardId !== cardId), { cardId, kind }] };
 }
 
 /**
@@ -112,7 +127,7 @@ export function scoreRequest(d: SnapshotDraft) {
  */
 export function withRecord(d: SnapshotDraft, r: ScoreResponse): SnapshotDraft {
   if (!r.record) return d;
-  const recordFor = JSON.stringify([scoreRequest(d), r.rulesVersion, r.safety.safetyRulesVersion]);
+  const recordFor = JSON.stringify([scoreRequest(d), r.rulesVersion, r.safety.safetyRulesVersion, r.step?.contentVersion]);
   return d.record && d.recordFor === recordFor ? d : { ...d, record: r.record, recordFor };
 }
 
@@ -122,11 +137,13 @@ export function saveBody(d: SnapshotDraft): SnapshotSaveBody | null {
   return {
     consentTicket: d.consentTicket,
     record: d.record,
-    ...scoreRequest(d),
+    ...scoringAnswers(d),
     periods: d.periods,
     treatments: d.medicines,
     tried: d.tried,
-    fitsLife: { minutes: Number(d.time), energy: d.energy, quietPlace: d.quietPlace === undefined ? null : d.quietPlace === 'yes' },
+    fitsLife: fitsLife(d),
+    rejected: d.rejected,
+    ...(d.personalisationStoppedThisSession && { withoutStep: true }),
   };
 }
 

@@ -1,6 +1,6 @@
 import { RulesError } from '../snapshot/rules.js';
 import { TOPIC_IDS, type TopicId } from '../snapshot/types.js';
-import type { CardMeta, CheckinRules, CheckinSafetyRules, ReasonEntry, ReasonMatrix, ReasonWarningRule } from './types.js';
+import type { CheckinRules, CheckinSafetyRules, ReasonEntry, ReasonMatrix, ReasonWarningRule } from './types.js';
 
 /**
  * Validates the check-in content files. A bad edit fails at load time (the server does not
@@ -168,28 +168,4 @@ export function parseCheckinSafetyRules(raw: unknown, rules: CheckinRules, matri
 /** Every warning id the rules can raise (resource keys, warning_state.warning_type). */
 export function warningIds(safety: CheckinSafetyRules): string[] {
   return [safety.veryLowStreak.warning, ...safety.reasonWarnings.map((r) => r.warning)];
-}
-
-/**
- * Card catalog: the structured fields from the card JSON (brief 5.1, source 4). Only the fields
- * the check-in needs are read; the step engine will read the rest.
- */
-export function parseCardCatalog(raw: unknown): CardMeta[] {
-  const list = isObject(raw) ? raw.cards : raw;
-  if (!Array.isArray(list)) fail('card catalog must be an array or { cards: [] }');
-  const seen = new Set<string>();
-  return list.map((c, i) => {
-    const p = `cards[${i}]`;
-    if (!isObject(c)) fail(`${p} must be an object`);
-    const id = str(c.id, `${p}.id`);
-    if (seen.has(id)) fail(`duplicate card "${id}"`);
-    seen.add(id);
-    if (!Array.isArray(c.themes) || c.themes.length === 0) fail(`${p}.themes must be a non-empty array`);
-    const themes = c.themes.map((t, j) => topic(t, `${p}.themes[${j}]`));
-    const checkWhen = c.checkWhen ?? null;
-    if (checkWhen !== null && checkWhen !== 'next' && checkWhen !== 'day3' && checkWhen !== 'week') fail(`${p}.checkWhen must be next, day3 or week`);
-    const opts = c.opts === undefined || c.opts === null ? null : ids(c.opts, `${p}.opts`);
-    if (c.na !== undefined && typeof c.na !== 'boolean') fail(`${p}.na must be boolean`);
-    return { id, themes, checkWhen, opts, na: c.na === true };
-  });
 }

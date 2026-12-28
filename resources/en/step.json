@@ -1,4 +1,38 @@
 {
-  "_source": "Copy for the step on screen 12. 'fallbackIntro' is quoted from brief 5.4 and confirmed by Ivana on 17 Dec 2026 (docs/copy-corrections.md item 3). Card titles live in resources/en/checkin.json (cards.*) until the Recommendation Library v7 arrives.",
-  "fallbackIntro": "This is a gentle place to start. We'll suggest more as your diary grows."
+  "_source": "Copy for the step on screen 12 (the card itself comes from content/cards.json) and for screens 13 and 14, word for word from Screen Copy v5.1. 'fallbackIntro' is quoted from brief 5.4 and confirmed by Ivana on 17 Dec 2026 (docs/copy-corrections.md item 3). 'reason.time' completes the brief 5.4 wording; 'whyThisWorks' and 'goodToKnow' are the block names in the Recommendation Library v7. Strings marked [PLACEHOLDER] have no text in any source yet (README, step questions).",
+  "title": "Your first step",
+  "titleAfterRejection": "Here's a step that fits better.",
+  "fallbackIntro": "This is a gentle place to start. We'll suggest more as your diary grows.",
+  "reason": {
+    "statement": "[PLACEHOLDER] Chosen for you because you told us: “{statement}”.",
+    "topic": "[PLACEHOLDER] Chosen for you because you want to start with {topic}.",
+    "time": "Chosen for you because it fits into the time you have."
+  },
+  "when": "[PLACEHOLDER] When",
+  "need": "[PLACEHOLDER] What you need",
+  "whyThisWorks": "Why this works",
+  "goodToKnow": "Good to know",
+  "treatmentNote": "LTW steps don't replace any treatment. If you're unsure about a step, ask your doctor.",
+  "try": "I'll try this",
+  "triedBefore": "I've tried this before",
+  "notForMe": "Not for me right now",
+  "changeTopic": "Change what matters first",
+  "notThisEither": "Not this one either?",
+  "loading": "[PLACEHOLDER] Finding your step…",
+  "changeTopicScreen": {
+    "title": "What would you like to start with?",
+    "text": "Based on your answers.",
+    "suggested": "We'd suggest starting here",
+    "submit": "Show me my first step"
+  },
+  "notForMeScreen": {
+    "title": "That's fine. What would get in the way?",
+    "options": {
+      "time": "Not enough time",
+      "energy": "Not enough energy",
+      "space_or_privacy": "No space or privacy",
+      "not_like_me": "It just doesn't feel like me",
+      "something_else": "Something else"
+    }
+  }
 }

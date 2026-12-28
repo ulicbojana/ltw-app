@@ -1,12 +1,12 @@
 {
-  "_source": "PLACEHOLDER. Strings listed in _fromBrief are quoted from LTW Developer Brief v1 (sections 5.4, 5.6, 6.1, 6.4, 8.3, 8.4); every other string is a developer stand-in, marked [PLACEHOLDER] where it is safety text or invented. All of it must be replaced word for word from Screen Copy v5.1 + Corrections v7 (or v5.2). Safety texts (warnings, 6a, screen 21) also need sign-off from the safety reviewer and Ivana. Card titles belong to the Recommendation Library v7.",
+  "_source": "PLACEHOLDER. Strings listed in _fromBrief are quoted from LTW Developer Brief v1 (sections 5.4, 5.6, 6.1, 6.4, 8.3, 8.4); every other string is a developer stand-in, marked [PLACEHOLDER] where it is safety text or invented. All of it must be replaced word for word from Screen Copy v5.1 + Corrections v7 (or v5.2). Safety texts (warnings, 6a, screen 21) also need sign-off from the safety reviewer and Ivana. Card titles, card questions and their answers come from content/cards.json.",
   "_fromBrief": [
     "dayRating.question", "dayRating.options", "tried.question", "tried.options", "barrier.question", "barrier.options",
     "topicQuestion", "wakings.question", "wakings.options", "reasons.question", "reasons.options.sleep", "reasons.options.mood",
     "reasons.options.focus", "reasons.options.body", "cardQuestion.options", "anythingElse.question", "anythingElse.extras",
     "unusualLink", "pattern.lineNights", "pattern.lineDays", "pattern.phrase.sleep.felt_hot", "pattern.phrase.mood.work",
     "pattern.follow", "offer.line", "warnings.toilet_waking", "warnings.bad_dreams", "unusual.items", "unusual.somethingElse",
-    "cards.C05", "cards.C06", "cards.N1", "cards.N5", "cards.C17", "topics"
+    "topics"
   ],
   "title": "Check-in",
   "intro": "[PLACEHOLDER] About 30 seconds.",
@@ -62,7 +62,6 @@
     }
   },
   "cardQuestion": {
-    "question": "[PLACEHOLDER] How did {step} go?",
     "options": { "easier": "Easier", "same": "Same", "harder": "Harder", "didnt_happen": "It didn't happen" }
   },
   "anythingElse": {
@@ -133,11 +132,6 @@
     "done": "[PLACEHOLDER] Done"
   },
   "cards": {
-    "C05": "Wake up at the same time",
-    "C06": "Breathe slowly",
-    "N1": "Come back to the moment",
-    "N5": "Planned short breaks",
-    "C17": "Three gentle stretches",
     "unknown": "[PLACEHOLDER] your step"
   }
 }
